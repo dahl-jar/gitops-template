@@ -5,9 +5,11 @@ on:
     branches: [prod, dev]
     paths:
       - 'versions/**/version*.yaml'
-      - 'infra/aws/deploy-hook/**'
+      - 'infra/aws/ci-requests/**'
       - 'infra/aws/registry/**'
       - 'environments/*.yaml'
+      - 'environments/dev/*.yaml'
+      - 'infra/aws/modules/environments/**'
 
 permissions: {}
 

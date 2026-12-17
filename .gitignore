@@ -14,7 +14,7 @@ __pycache__/
 out/
 
 .terraform/
-infra/aws/deploy-hook/.build/
+infra/aws/ci-requests/.build/
 tfplan
 *.tfplan
 *.tfstate

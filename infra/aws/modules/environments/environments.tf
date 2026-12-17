@@ -1,7 +1,15 @@
 locals {
-  apps = [
+  production = {
     for name in fileset(var.environments_path, "*.yaml") :
-    yamldecode(file("${var.environments_path}/${name}"))
+    name => yamldecode(file("${var.environments_path}/${name}"))
+  }
+  apps = [
+    for name, app in local.production : merge(app, {
+      environments = {
+        production = app.environments.production
+        dev        = yamldecode(file("${var.environments_path}/dev/${name}"))
+      }
+    })
   ]
 
   # change this: the GitHub OIDC subject of each app repo

@@ -4,6 +4,8 @@ kind: Kustomization
 namespace: example-dev
 
 resources:
+- version-example-web.yaml
+- version-example-api.yaml
 - ../../modules/example-api/base
 - networkpolicy.yaml
 - sealedsecrets
@@ -12,9 +14,6 @@ resources:
 - frontend/service.yaml
 - frontend/ingress.yaml
 - frontend/networkpolicy.yaml
-
-components:
-- ../../versions/example-api-dev
 
 configMapGenerator:
 - name: example-config
@@ -46,3 +45,55 @@ patches:
     - op: replace
       path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
       value: 2Gi
+
+replacements:
+- source:
+    kind: Version
+    name: example-api
+    fieldPath: version
+  targets:
+  - select:
+      kind: Deployment
+      name: example-api
+    fieldPaths:
+    - metadata.annotations.[gitops.example.com/version]
+    options:
+      create: true
+- source:
+    kind: Version
+    name: example-api
+    fieldPath: digest
+  targets:
+  - select:
+      kind: Deployment
+      name: example-api
+    fieldPaths:
+    - spec.template.spec.containers.[name=example-api].image
+    options:
+      delimiter: "@"
+      index: 1
+- source:
+    kind: Version
+    name: example-web
+    fieldPath: version
+  targets:
+  - select:
+      kind: Deployment
+      name: example-web
+    fieldPaths:
+    - metadata.annotations.[gitops.example.com/version]
+    options:
+      create: true
+- source:
+    kind: Version
+    name: example-web
+    fieldPath: digest
+  targets:
+  - select:
+      kind: Deployment
+      name: example-web
+    fieldPaths:
+    - spec.template.spec.containers.[name=example-web].image
+    options:
+      delimiter: "@"
+      index: 1

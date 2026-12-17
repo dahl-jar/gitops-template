@@ -9,7 +9,7 @@ import yaml
 
 CONFIGMAP_PATH = Path(__file__).resolve().parent.parent / "platform" / "cloudflared" / "configmap.yaml"
 CONFIG_KEY = "config.yaml"
-LAN_SUFFIX = ".home.arpa"
+LAN_SUFFIXES = (".home.arpa", ".example.test")
 PRIVATE_SERVICE = "jenkins"
 CATCH_ALL = {"service": "http_status:404"}
 EXIT_FINDINGS = 1
@@ -22,9 +22,10 @@ def rule_label(index: int, rule: dict) -> str:
 
 def lan_findings(text: str) -> list[str]:
     return [
-        f"{CONFIG_KEY} line {number} names a {LAN_SUFFIX} host"
+        f"{CONFIG_KEY} line {number} names a {suffix} host"
         for number, line in enumerate(text.splitlines(), start=1)
-        if LAN_SUFFIX in line.lower()
+        for suffix in LAN_SUFFIXES
+        if suffix in line.lower()
     ]
 
 

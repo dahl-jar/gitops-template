@@ -1,10 +1,12 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: cloudflared
+  name: root-dev
   namespace: argocd
   labels:
     app.kubernetes.io/part-of: gitops
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
@@ -12,17 +14,16 @@ spec:
   source:
     # change this: SSH URL of the GitOps repo
     repoURL: git@github.com:your-org/gitops.git
-    targetRevision: prod
-    path: platform/cloudflared
+    targetRevision: dev
+    path: .
     directory:
       recurse: true
-      exclude: secret.example.yaml
+      exclude: '*/*/*/*'
+      include: '{deploy/example-api-dev/application.yaml,platform/example-dev-cluster/application.yaml}'
   destination:
     server: https://kubernetes.default.svc
+    namespace: argocd
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
-    syncOptions:
-      - CreateNamespace=false
-      - ServerSideApply=true

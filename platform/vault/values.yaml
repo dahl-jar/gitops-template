@@ -1,0 +1,54 @@
+global:
+  tlsDisable: false
+injector:
+  image:
+    tag: "1.7.6@sha256:55e27b080c9b0469fd420dfb3631243488c6319504b779423caa46c529a95490"
+  agentImage:
+    tag: "2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9"
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 64Mi }
+  webhook:
+    failurePolicy: Fail
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: [example, example-dev]
+    matchConditions:
+      - name: has-agent-inject-annotation
+        expression: 'has(object.metadata.annotations) && "vault.hashicorp.com/agent-inject" in object.metadata.annotations'
+server:
+  image:
+    tag: "2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9"
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 256Mi }
+  dataStorage:
+    size: 1Gi
+    storageClass: local-path-retain
+  statefulSet:
+    securityContext:
+      container:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+  volumes:
+    - name: tls
+      secret:
+        secretName: openbao-tls
+        defaultMode: 0440
+  volumeMounts:
+    - name: tls
+      mountPath: /openbao/tls
+      readOnly: true
+  standalone:
+    config: |
+      listener "tcp" {
+        address = "[::]:8200"
+        tls_cert_file = "/openbao/tls/tls.crt"
+        tls_key_file = "/openbao/tls/tls.key"
+      }
+      storage "raft" {
+        path = "/openbao/data"
+      }
