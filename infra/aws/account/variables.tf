@@ -55,7 +55,7 @@ variable "terraform_job_name" {
   type = string
   # change this: the Jenkins job that plans Terraform changes
   default     = "infra-aws"
-  description = "Jenkins job whose token may assume the terraform role."
+  description = "Jenkins job whose token may assume the Terraform plan role."
 }
 
 variable "terraform_apply_job_name" {

@@ -52,15 +52,18 @@ openssl rand -hex 32 | tr -d '\n' > "$P/webhook"
 aws ssm put-parameter --type SecureString --name /gitops/deploy/github-webhook-secret --value "file://$P/webhook"
 # Store the IDs and private keys of the read and release GitHub Apps for Jenkins.
 for key in GITHUB_READ_APP_ID GITHUB_READ_APP_PRIVATE_KEY GITHUB_RELEASE_APP_PRIVATE_KEY GITHUB_RELEASE_APP_ID; do
-  aws ssm put-parameter --type SecureString --name "/gitops/jenkins/prod/$key" --value "file://$P/start/$key"
+  printf '%s\n' "$key"
+  aws ssm put-parameter --type SecureString --name "/gitops/jenkins/prod/$key" --value "file://$P/start/$key" || break
 done
 # Build the two Lambda packages in the local tools image with this repo mounted.
 docker run --rm -v "$PWD:/repo" -w /repo/infra/aws/ci-requests tools:tools-v1 package_lambdas
 # Apply the AWS stacks in dependency order.
 for stack in account registry ci-requests; do
-  terraform -chdir="infra/aws/$stack" init && terraform -chdir="infra/aws/$stack" apply || break
+  terraform -chdir="infra/aws/$stack" init || break
+  terraform -chdir="infra/aws/$stack" apply || break
 done
 # Attach policies that grant gitops-terraform-plan read access and gitops-terraform-apply write access to the managed resources and state bucket.
+# Also grant gitops-terraform-plan s3:GetObject, s3:PutObject and s3:DeleteObject on the .tflock object for each of the 4 state keys.
 # Publish the tools, job starter and app images to ECR and replace all zero digests.
 # Set each marked role ARN in platform/jenkins/values.yaml by variable name.
 terraform -chdir=infra/aws/account output jenkins_role_arns
@@ -69,9 +72,14 @@ terraform -chdir=infra/aws/ci-requests output jenkins_role_arns
 # Set the Roles Anywhere IDs from the trust anchor and profile ARNs.
 terraform -chdir=infra/aws/account output trust_anchor_arn
 aws rolesanywhere list-profiles --query "profiles[?name=='gitops-job-starter'].profileArn"
+# Use the trust anchor ARN above and the node pull profile ARN below for ECR pulls.
+terraform -chdir=infra/aws/registry output node_pull_profile_arn
+# Give each node a certificate from the Roles Anywhere CA with a common name in node_pull_certificate_names.
+# On each node, configure a kubelet credential provider or a registries.yaml entry for the ECR host.
 # Store each dev setting of the API from one file per key.
 yq '.configKeys[]' deploy/example-api-dev/config.yaml | while IFS= read -r key; do
-  aws ssm put-parameter --type String --name "/gitops/example-api/dev/$key" --value "file://$P/dev/$key"
+  printf '%s\n' "$key"
+  aws ssm put-parameter --type String --name "/gitops/example-api/dev/$key" --value "file://$P/dev/$key" || break
 done
 # Review and commit the settings, sealed secrets and public keys.
 git add -u
@@ -87,7 +95,7 @@ git push origin prod
 git switch dev
 # Install storage and wait for the OpenBao storage class.
 kubectl apply -f platform/storage/application.yaml
-kubectl get storageclass local-path-retain
+kubectl wait --for=create storageclass/local-path-retain --timeout=5m
 # Keep a secure copy of the 32 random bytes that seal OpenBao.
 kubectl create namespace vault
 openssl rand 32 > "$P/static.key"
@@ -110,14 +118,16 @@ VAULT_TOKEN="$BAO_TOKEN" terraform -chdir=infra/openbao/vault apply -var="vault_
 # Write the Jenkins credentials and a new random hook token.
 openssl rand -hex 32 | tr -d '\n' > "$P/jenkins/production/GITHUB_HOOK_TOKEN"
 for key in CASC_RELOAD_TOKEN GITHUB_APP_ID GITHUB_APP_PRIVATE_KEY GITOPS_DEPLOY_PRIVATE_KEY CLOUDFLARE_PAGES_API_TOKEN CLOUDFLARE_PAGES_ACCOUNT_ID CHAT_WEBHOOK_URL GITHUB_HOOK_TOKEN CI_BOT_PASSWORD; do
-  bao kv put -mount=secret "jenkins/production/$key" value=@"$P/jenkins/production/$key"
+  printf '%s\n' "$key"
+  bao kv put -mount=secret "jenkins/production/$key" value=@"$P/jenkins/production/$key" || break
 done
 # Store the job starter certificate with CN job-starter from the Roles Anywhere CA with its private key and the same token.
 bao kv put -mount=secret job-starter tls.crt=@"$P/tls.crt" tls.key=@"$P/tls.key" trigger-token=@"$P/jenkins/production/GITHUB_HOOK_TOKEN"
 # Use example for POSTGRES_DB and POSTGRES_USER in each environment.
 for scope in dev production; do
   for key in DB_APP_PASSWORD DB_PASSWORD POSTGRES_DB POSTGRES_USER; do
-    bao kv put -mount=secret "example/$scope/$key" value=@"$P/example/$scope/$key"
+    printf '%s\n' "$scope/$key"
+    bao kv put -mount=secret "example/$scope/$key" value=@"$P/example/$scope/$key" || break 2
   done
 done
 # Create the projects and wait for all three before starting production.
@@ -125,10 +135,14 @@ kubectl apply -f platform/argocd/appproject-ci.yaml -f platform/argocd/appprojec
 kubectl -n argocd get appproject ci example example-dev
 # Start production.
 kubectl apply -f platform/argocd/root-application.yaml
-# Restart the repo server after Argo CD updates its parameters.
-kubectl -n argocd rollout restart deployment/argocd-repo-server
+# Restart both servers after Argo CD updates its parameters.
+kubectl -n argocd rollout restart deployment/argocd-server deployment/argocd-repo-server
+kubectl -n argocd rollout status deployment/argocd-server --timeout=5m
+kubectl -n argocd rollout status deployment/argocd-repo-server --timeout=5m
 # Wait for all three Jenkins Secrets.
-kubectl -n jenkins get secret jenkins-admin jenkins-tls jenkins-oidc-signing-key -o name
+kubectl -n jenkins wait --for=create secret/jenkins-admin --timeout=5m
+kubectl -n jenkins wait --for=create secret/jenkins-tls --timeout=5m
+kubectl -n jenkins wait --for=create secret/jenkins-oidc-signing-key --timeout=5m
 # Grant the Jenkins jobs access for later Terraform runs.
 printf '%s\n' "$BAO_TOKEN" | infra/openbao/jenkins-terraform-login.sh infra-aws infra-aws-apply
 # Revoke the root token before closing the second terminal.

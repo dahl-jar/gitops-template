@@ -24,7 +24,7 @@
     },
     "image": {
       "type": "string",
-      "pattern": "^[0-9]{12}\\.dkr\\.ecr(-fips)?\\.[a-z0-9-]+\\.amazonaws\\.com(\\.cn)?/[a-z0-9._/-]+$"
+      "pattern": "^[0-9]{12}\\.dkr\\.ecr\\.[a-z0-9-]+\\.amazonaws\\.com/[a-z0-9._/-]+$"
     },
     "dockerfile": {
       "$ref": "#/$defs/path"

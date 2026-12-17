@@ -75,20 +75,7 @@ controller:
   overrideArgs:
     - bash
     - -c
-    - |
-      set -eu
-      shopt -s nullglob
-      for f in /run/secrets/jenkins/*; do
-        if [ ! -s "$f" ]; then
-          echo "empty secret file: $f" >&2
-          exit 1
-        fi
-      done
-      IFS= read -r CASC_RELOAD_TOKEN < /run/secrets/jenkins/reload-token || :
-      : "${CASC_RELOAD_TOKEN:?}"
-      install -m 0400 /run/secrets/jenkins/reload-token /run/reload/reload-token
-      export CASC_RELOAD_TOKEN
-      exec /usr/local/bin/jenkins.sh --httpPort=8080
+    - "set -eu; shopt -s nullglob; for f in /run/secrets/jenkins/*; do if [ ! -s \\x22$f\\x22 ]; then echo \\x22empty secret file: $f\\x22 >&2; exit 1; fi; done; IFS= read -r CASC_RELOAD_TOKEN < /run/secrets/jenkins/reload-token || :; : \\x22${CASC_RELOAD_TOKEN:?}\\x22; install -m 0400 /run/secrets/jenkins/reload-token /run/reload/reload-token; export CASC_RELOAD_TOKEN; exec /usr/local/bin/jenkins.sh --httpPort=8080"
   resources:
     requests:
       cpu: 200m
