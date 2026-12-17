@@ -20,7 +20,16 @@ cleanup() {
   rmdir "$WORK/$SECRET" "$WORK" 2>/dev/null || true
 }
 trap cleanup EXIT
-cc -std=c17 -O2 -Wall -Wextra -Werror "$ROOT/platform/jenkins/scripts/write_public_keys.c" -ljansson -lcrypto -o "$WORK/write_public_keys"
+libraries=(jansson libcrypto)
+for library in "${libraries[@]}"; do
+  if ! pkg-config --exists "$library"; then
+    echo "pkg-config cannot find $library" >&2
+    exit 2
+  fi
+done
+flags="$(pkg-config --cflags --libs "${libraries[@]}")"
+read -ra compiler_flags <<< "$flags"
+cc -std=c17 -O2 -Wall -Wextra -Werror "$ROOT/platform/jenkins/scripts/write_public_keys.c" "${compiler_flags[@]}" -o "$WORK/write_public_keys"
 mkdir "$WORK/$SECRET"
 
 openssl genpkey -algorithm RSA -pkeyopt "rsa_keygen_bits:$KEY_BITS" -outform DER \

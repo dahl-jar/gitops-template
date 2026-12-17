@@ -13,6 +13,19 @@ if [ -n "$(ls -A "$OUT" 2>/dev/null)" ]; then
 fi
 mkdir -p "$OUT"
 
+for root in "${roots[@]}"; do
+  if [ ! -d "$root" ]; then
+    echo "$root is not a folder" >&2
+    exit 1
+  fi
+done
+
+files="$(find "${roots[@]}" -name kustomization.yaml -not -path "*/base/*" | sort)" || exit 1
+if [ -z "$files" ]; then
+  echo "No kustomization.yaml files found" >&2
+  exit 1
+fi
+
 status=0
 while IFS= read -r file; do
   dir="$(dirname "$file")"
@@ -23,6 +36,6 @@ while IFS= read -r file; do
     echo "FAILED  $dir" >&2
     status=1
   fi
-done < <(find "${roots[@]}" -name kustomization.yaml -not -path "*/base/*" 2>/dev/null | sort)
+done <<< "$files"
 
 exit "$status"

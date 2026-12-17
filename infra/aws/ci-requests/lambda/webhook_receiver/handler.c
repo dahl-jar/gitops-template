@@ -17,6 +17,7 @@
 #define INVALID "invalid"
 #define PUSH "push"
 #define PR "pull_request"
+#define SHELL_EXPANSION '$'
 enum limits {
   MAX_BODY_BYTES = 4194304,
   SECRET_LENGTH = 64,
@@ -242,6 +243,8 @@ static json_t *build_push_message(json_t *payload, json_t *repository,
   json_auto_t *before = field(payload, "before");
   if (!repo) return refuse(BAD_REQUEST, "payload has no repository.full_name", delivery);
   if (!ref) return refuse(BAD_REQUEST, "payload has no ref", delivery);
+  if (strchr(string(ref), SHELL_EXPANSION))
+    return refuse(BAD_REQUEST, "payload field ref contains $", delivery);
   if (!sha) return refuse(BAD_REQUEST, "payload has no after", delivery);
   if (!hex(string(sha), SHA_LENGTH))
     return refuse(BAD_REQUEST, "payload field after is not a 40-hex SHA", delivery);

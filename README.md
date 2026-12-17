@@ -27,6 +27,8 @@ Set `JENKINS_VALUES` to `$P/jenkins-values` and put these files under `$JENKINS_
 - `jenkins-admin/jenkins-admin-user` and `jenkins-admin/jenkins-admin-password` without a final newline
 - `jenkins-tls/tls.crt` and `jenkins-tls/tls.key`
 
+The commands use the default `name_prefix` of `gitops`. If you change `name_prefix` in `infra/aws/*/variables.tf`, replace `gitops` in the commands with the new prefix.
+
 For a new cluster, run each step separately in Bash and stop on error:
 
 ```bash
@@ -56,13 +58,16 @@ done
 docker run --rm -v "$PWD:/repo" -w /repo/infra/aws/ci-requests tools:tools-v1 package_lambdas
 # Apply the AWS stacks in dependency order.
 for stack in account registry ci-requests; do
-  terraform -chdir="infra/aws/$stack" init && terraform -chdir="infra/aws/$stack" apply || exit 1
+  terraform -chdir="infra/aws/$stack" init && terraform -chdir="infra/aws/$stack" apply || break
 done
 # Attach policies that grant gitops-terraform-plan read access and gitops-terraform-apply write access to the managed resources and state bucket.
 # Publish the tools, job starter and app images to ECR and replace all zero digests.
+# Set each marked role ARN in platform/jenkins/values.yaml by variable name.
+terraform -chdir=infra/aws/account output jenkins_role_arns
+terraform -chdir=infra/aws/registry output jenkins_role_arns
+terraform -chdir=infra/aws/ci-requests output jenkins_role_arns
 # Set the Roles Anywhere IDs from the trust anchor and profile ARNs.
 terraform -chdir=infra/aws/account output trust_anchor_arn
-terraform -chdir=infra/aws/registry output node_pull_profile_arn
 aws rolesanywhere list-profiles --query "profiles[?name=='gitops-job-starter'].profileArn"
 # Store each dev setting of the API from one file per key.
 yq '.configKeys[]' deploy/example-api-dev/config.yaml | while IFS= read -r key; do

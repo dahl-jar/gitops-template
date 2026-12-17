@@ -1768,58 +1768,58 @@ controller:
                     # change this: the AWS region
                     value: "eu-west-1"
                   - key: "AWS_ROLE_TERRAFORM_PLAN"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-terraform-plan"
                   - key: "AWS_ROLE_TERRAFORM_APPLY"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-terraform-apply"
                   - key: "AWS_ROLE_CONFIG_READ"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-deploy-config-read"
                   - key: "AWS_ROLE_IMAGE_SIGNING"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-app-image-signing"
                   - key: "AWS_ROLE_CI_IMAGE_SIGNING"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-ci-image-signing"
                   - key: "AWS_ROLE_ECR_PUSH_EXAMPLE_API"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-jenkins-example-api-push"
                   - key: "AWS_ROLE_ECR_PUSH_EXAMPLE_WEB"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-jenkins-example-web-push"
                   - key: "AWS_ROLE_ECR_PULL"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-jenkins-pull"
                   - key: "AWS_ROLE_IMAGE_DIGEST_READ"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-eu-west-1-prod-image-digest-read"
                   - key: "AWS_ROLE_DEPENDENCY_FETCH"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-eu-west-1-prod-dependency-fetch"
                   - key: "AWS_ROLE_IMAGE_PUSH_TOOLS"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-jenkins-tools-image-push"
                   - key: "AWS_ROLE_IMAGE_PUSH_JOB_STARTER"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-jenkins-job-starter-image-push"
                   - key: "AWS_ROLE_DEPLOY_REQUEST"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-deploy-request"
                   - key: "AWS_ROLE_DEPLOY_PIN"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-deploy-pin"
                   - key: "AWS_ROLE_DEV_DEPLOY_PIN"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-eu-west-1-prod-dev-deploy-pin"
                   - key: "AWS_ROLE_DEV_DEPLOY_REQUEST"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-eu-west-1-prod-dev-deploy-request"
                   - key: "AWS_ROLE_DEV_DEPLOY_DECISION"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-eu-west-1-prod-dev-deploy-decision"
                   - key: "AWS_ROLE_APPROVAL_READ"
-                    # change this: the role ARN from the Terraform output
+                    # change this: the role ARN from the jenkins_role_arns output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-eu-west-1-prod-approval-read"
                   - key: "CODEARTIFACT_DOMAIN"
                     # change this: the CodeArtifact domain
@@ -2306,7 +2306,7 @@ controller:
       env:
         # change this: the AWS region
         - { name: AWS_REGION, value: eu-west-1 }
-        # change this: the role ARN from the Terraform output
+        # change this: the role ARN from the jenkins_role_arns output
         - { name: START_SECRETS_ROLE_ARN, value: "arn:aws:iam::123456789012:role/gitops/gitops-eu-west-1-prod-jenkins-start-secrets-read" }
         # change this: the OIDC issuer address
         - { name: START_SECRETS_ISSUER, value: "https://gitops-jenkins-oidc-123456789012.s3.eu-west-1.amazonaws.com/jenkins" }
