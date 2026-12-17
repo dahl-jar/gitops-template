@@ -1,6 +1,10 @@
-global:
-  tlsDisable: false
 injector:
+  extraLabels:
+    app.kubernetes.io/part-of: vault
+    app.kubernetes.io/managed-by: argocd
+  service:
+    extraLabels:
+      app.kubernetes.io/part-of: vault
   image:
     tag: "1.7.6@sha256:55e27b080c9b0469fd420dfb3631243488c6319504b779423caa46c529a95490"
   agentImage:
@@ -8,19 +12,25 @@ injector:
   resources:
     requests: { cpu: 10m, memory: 64Mi }
     limits: { memory: 64Mi }
+  affinity: ""
   webhook:
     failurePolicy: Fail
-    namespaceSelector:
-      matchExpressions:
-        - key: kubernetes.io/metadata.name
-          operator: In
-          values: [example, example-dev]
     matchConditions:
       - name: has-agent-inject-annotation
         expression: 'has(object.metadata.annotations) && "vault.hashicorp.com/agent-inject" in object.metadata.annotations'
 server:
+  extraLabels:
+    app.kubernetes.io/part-of: vault
+    app.kubernetes.io/managed-by: argocd
+  serviceAccount:
+    extraLabels:
+      app.kubernetes.io/part-of: vault
+  service:
+    extraLabels:
+      app.kubernetes.io/part-of: vault
   image:
     tag: "2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9"
+  updateStrategyType: RollingUpdate
   resources:
     requests: { cpu: 50m, memory: 256Mi }
     limits: { memory: 256Mi }
@@ -31,24 +41,33 @@ server:
     securityContext:
       container:
         allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
         capabilities:
           drop: ["ALL"]
   volumes:
-    - name: tls
+    - name: seal
       secret:
-        secretName: openbao-tls
+        secretName: openbao-seal
         defaultMode: 0440
+    - name: tmp
+      emptyDir: {}
   volumeMounts:
-    - name: tls
-      mountPath: /openbao/tls
+    - name: seal
+      mountPath: /openbao/seal
       readOnly: true
+    - name: tmp
+      mountPath: /tmp
   standalone:
     config: |
       listener "tcp" {
+        tls_disable = 1
         address = "[::]:8200"
-        tls_cert_file = "/openbao/tls/tls.crt"
-        tls_key_file = "/openbao/tls/tls.key"
+        cluster_address = "[::]:8201"
       }
       storage "raft" {
         path = "/openbao/data"
+      }
+      seal "static" {
+        current_key_id = "seal-1"
+        current_key = "file:///openbao/seal/static.key"
       }

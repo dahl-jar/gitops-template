@@ -3,8 +3,10 @@ kind: Kustomization
 
 resources:
 - namespace.yaml
+- app/serviceaccount.yaml
 - app/deployment.yaml
 - app/service.yaml
+- postgres/serviceaccount.yaml
 - postgres/statefulset.yaml
 - postgres/service.yaml
 - networkpolicy.yaml

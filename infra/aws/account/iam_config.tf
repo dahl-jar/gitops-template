@@ -1,6 +1,5 @@
 locals {
-  config_read_name      = "${var.name_prefix}-deploy-config-read"
-  config_parameters_arn = "arn:aws:ssm:${var.region}:${local.account_id}:parameter/${var.name_prefix}"
+  config_read_name = "${var.name_prefix}-deploy-config-read"
 
   config_paths = sort(distinct(flatten([
     for app in module.environments.apps : [
@@ -23,9 +22,9 @@ resource "aws_iam_role" "config_read" {
   })
 }
 
-resource "aws_iam_role_policy" "config_read" {
-  name = local.config_read_name
-  role = aws_iam_role.config_read.id
+resource "aws_iam_policy" "config_read" {
+  name = aws_iam_role.config_read.name
+  path = local.role_path
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -39,7 +38,7 @@ resource "aws_iam_role_policy" "config_read" {
         Sid      = "DecryptThroughSsm"
         Effect   = "Allow"
         Action   = ["kms:Decrypt"]
-        Resource = local.kms_keys_arn
+        Resource = data.aws_kms_key.ssm.arn
         Condition = {
           StringEquals = { "kms:ViaService" = local.ssm_service_host }
           StringLike   = { "kms:EncryptionContext:PARAMETER_ARN" = local.config_parameter_arns }
@@ -47,4 +46,16 @@ resource "aws_iam_role_policy" "config_read" {
       }
     ]
   })
+
+  lifecycle {
+    precondition {
+      condition     = !contains([for path in local.config_paths : split("/", path)[0]], local.start_secrets_app)
+      error_message = "An app named ${local.start_secrets_app} would give ${local.config_read_name} parameters under ${local.config_parameters_arn}/${local.start_secrets_app}/, the path reserved for the Jenkins start-up secrets. Rename the app."
+    }
+  }
+}
+
+resource "aws_iam_role_policy_attachment" "config_read" {
+  role       = aws_iam_role.config_read.name
+  policy_arn = aws_iam_policy.config_read.arn
 }

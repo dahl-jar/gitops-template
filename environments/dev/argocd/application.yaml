@@ -6,9 +6,8 @@ metadata:
   labels:
     app.kubernetes.io/part-of: gitops
   annotations:
-    argocd.argoproj.io/sync-options: Prune=false,Delete=false
-  finalizers:
-    - resources-finalizer.argocd.argoproj.io
+    argocd.argoproj.io/sync-options: Prune=false
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
 spec:
   project: default
   source:
@@ -18,7 +17,7 @@ spec:
     path: .
     directory:
       recurse: true
-      exclude: '*/*/*/*'
+      exclude: '*/*/*/*/*'
       include: '{deploy/example-api-dev/application.yaml,platform/example-dev-cluster/application.yaml}'
   destination:
     server: https://kubernetes.default.svc

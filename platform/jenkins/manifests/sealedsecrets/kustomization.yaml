@@ -4,10 +4,5 @@ commonAnnotations:
   argocd.argoproj.io/sync-wave: "-1"
 resources:
   - jenkins-admin.yaml
-  - jenkins-github-app.yaml
-  - jenkins-gitops-deploy.yaml
-  - jenkins-cloudflare-pages.yaml
-  - jenkins-chat-webhook.yaml
-  - jenkins-github-hook-token.yaml
   - jenkins-oidc-signing-key.yaml
   - jenkins-tls.yaml

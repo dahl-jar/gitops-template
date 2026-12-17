@@ -1,0 +1,7 @@
+example-api:
+  target: cluster
+  image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/example-api # change this: ECR image
+  config: dev
+example-web:
+  target: cluster
+  image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/example-web # change this: ECR image

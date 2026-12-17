@@ -8,8 +8,14 @@ resource "aws_iam_role" "dependency_fetch" {
   })
 }
 
-resource "aws_iam_role_policy" "dependency_fetch" {
-  name   = "read"
-  role   = aws_iam_role.dependency_fetch.name
+resource "aws_iam_policy" "dependency_fetch" {
+  name = aws_iam_role.dependency_fetch.name
+  path = local.role_path
+
   policy = local.dependency_read_policy
+}
+
+resource "aws_iam_role_policy_attachment" "dependency_fetch" {
+  role       = aws_iam_role.dependency_fetch.name
+  policy_arn = aws_iam_policy.dependency_fetch.arn
 }

@@ -95,3 +95,33 @@ subjects:
   - kind: ServiceAccount
     name: jenkins
     namespace: jenkins
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: jenkins-config-reload
+  namespace: jenkins
+  labels:
+    app.kubernetes.io/name: jenkins-config-reload
+    app.kubernetes.io/component: controller
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: jenkins-config-reload
+  namespace: jenkins
+  labels:
+    app.kubernetes.io/name: jenkins-config-reload
+    app.kubernetes.io/component: controller
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: jenkins-config-reload
+subjects:
+  - kind: ServiceAccount
+    name: jenkins
+    namespace: jenkins

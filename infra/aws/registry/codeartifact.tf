@@ -1,5 +1,4 @@
 locals {
-  resource_stem          = "${var.name_prefix}-${var.region}-${var.stage}"
   dependency_domain_name = "${local.resource_stem}-dependencies"
   dependency_stores = {
     "npm-store"            = "public:npmjs"

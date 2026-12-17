@@ -12,6 +12,83 @@ controller:
   nodeSelector:
     # change this: the node that runs the Jenkins controller
     kubernetes.io/hostname: node1
+  podAnnotations:
+    vault.hashicorp.com/agent-inject: "true"
+    vault.hashicorp.com/agent-pre-populate-only: "true"
+    vault.hashicorp.com/role: jenkins-production-jenkins
+    vault.hashicorp.com/agent-run-as-user: "1000"
+    vault.hashicorp.com/agent-run-as-group: "1000"
+    vault.hashicorp.com/agent-service-account-token-volume-name: openbao-token
+    vault.hashicorp.com/agent-inject-containers: "jenkins"
+    vault.hashicorp.com/secret-volume-path: /run/secrets/jenkins
+    vault.hashicorp.com/agent-inject-secret-reload-token: secret/data/jenkins/production/CASC_RELOAD_TOKEN
+    vault.hashicorp.com/agent-inject-template-reload-token: '{{ `{{- with secret "secret/data/jenkins/production/CASC_RELOAD_TOKEN" -}}{{ .Data.data.value }}{{- end -}}` }}'
+    vault.hashicorp.com/agent-inject-perms-reload-token: "0400"
+    vault.hashicorp.com/error-on-missing-key-reload-token: "true"
+    vault.hashicorp.com/agent-inject-secret-github-app-id: secret/data/jenkins/production/GITHUB_APP_ID
+    vault.hashicorp.com/agent-inject-template-github-app-id: '{{ `{{- with secret "secret/data/jenkins/production/GITHUB_APP_ID" -}}{{ .Data.data.value }}{{- end -}}` }}'
+    vault.hashicorp.com/agent-inject-perms-github-app-id: "0400"
+    vault.hashicorp.com/error-on-missing-key-github-app-id: "true"
+    vault.hashicorp.com/agent-inject-secret-github-app-private-key: secret/data/jenkins/production/GITHUB_APP_PRIVATE_KEY
+    vault.hashicorp.com/agent-inject-template-github-app-private-key: '{{ `{{- with secret "secret/data/jenkins/production/GITHUB_APP_PRIVATE_KEY" -}}{{ .Data.data.value }}{{- end -}}` }}'
+    vault.hashicorp.com/agent-inject-perms-github-app-private-key: "0400"
+    vault.hashicorp.com/error-on-missing-key-github-app-private-key: "true"
+    vault.hashicorp.com/agent-inject-secret-gitops-deploy-private-key: secret/data/jenkins/production/GITOPS_DEPLOY_PRIVATE_KEY
+    vault.hashicorp.com/agent-inject-template-gitops-deploy-private-key: '{{ `{{- with secret "secret/data/jenkins/production/GITOPS_DEPLOY_PRIVATE_KEY" -}}{{ .Data.data.value }}{{- end -}}` }}'
+    vault.hashicorp.com/agent-inject-perms-gitops-deploy-private-key: "0400"
+    vault.hashicorp.com/error-on-missing-key-gitops-deploy-private-key: "true"
+    vault.hashicorp.com/agent-inject-secret-cloudflare-pages-api-token: secret/data/jenkins/production/CLOUDFLARE_PAGES_API_TOKEN
+    vault.hashicorp.com/agent-inject-template-cloudflare-pages-api-token: '{{ `{{- with secret "secret/data/jenkins/production/CLOUDFLARE_PAGES_API_TOKEN" -}}{{ .Data.data.value }}{{- end -}}` }}'
+    vault.hashicorp.com/agent-inject-perms-cloudflare-pages-api-token: "0400"
+    vault.hashicorp.com/error-on-missing-key-cloudflare-pages-api-token: "true"
+    vault.hashicorp.com/agent-inject-secret-cloudflare-pages-account-id: secret/data/jenkins/production/CLOUDFLARE_PAGES_ACCOUNT_ID
+    vault.hashicorp.com/agent-inject-template-cloudflare-pages-account-id: '{{ `{{- with secret "secret/data/jenkins/production/CLOUDFLARE_PAGES_ACCOUNT_ID" -}}{{ .Data.data.value }}{{- end -}}` }}'
+    vault.hashicorp.com/agent-inject-perms-cloudflare-pages-account-id: "0400"
+    vault.hashicorp.com/error-on-missing-key-cloudflare-pages-account-id: "true"
+    vault.hashicorp.com/agent-inject-secret-chat-webhook-url: secret/data/jenkins/production/CHAT_WEBHOOK_URL
+    vault.hashicorp.com/agent-inject-template-chat-webhook-url: '{{ `{{- with secret "secret/data/jenkins/production/CHAT_WEBHOOK_URL" -}}{{ .Data.data.value }}{{- end -}}` }}'
+    vault.hashicorp.com/agent-inject-perms-chat-webhook-url: "0400"
+    vault.hashicorp.com/error-on-missing-key-chat-webhook-url: "true"
+    vault.hashicorp.com/agent-inject-secret-github-hook-token: secret/data/jenkins/production/GITHUB_HOOK_TOKEN
+    vault.hashicorp.com/agent-inject-template-github-hook-token: '{{ `{{- with secret "secret/data/jenkins/production/GITHUB_HOOK_TOKEN" -}}{{ .Data.data.value }}{{- end -}}` }}'
+    vault.hashicorp.com/agent-inject-perms-github-hook-token: "0400"
+    vault.hashicorp.com/error-on-missing-key-github-hook-token: "true"
+    vault.hashicorp.com/agent-inject-secret-ci-bot-password: secret/data/jenkins/production/CI_BOT_PASSWORD
+    vault.hashicorp.com/agent-inject-template-ci-bot-password: '{{ `{{- with secret "secret/data/jenkins/production/CI_BOT_PASSWORD" -}}{{ .Data.data.value }}{{- end -}}` }}'
+    vault.hashicorp.com/agent-inject-perms-ci-bot-password: "0400"
+    vault.hashicorp.com/error-on-missing-key-ci-bot-password: "true"
+    vault.hashicorp.com/agent-requests-cpu: 10m
+    vault.hashicorp.com/agent-requests-mem: 64Mi
+    vault.hashicorp.com/agent-limits-mem: 128Mi
+    vault.hashicorp.com/agent-limits-cpu: ""
+  podSecurityContextOverride:
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+    sysctls:
+      - name: net.ipv4.ip_local_reserved_ports
+        value: "50000"
+  overrideArgs:
+    - bash
+    - -c
+    - |
+      set -eu
+      shopt -s nullglob
+      for f in /run/secrets/jenkins/*; do
+        if [ ! -s "$f" ]; then
+          echo "empty secret file: $f" >&2
+          exit 1
+        fi
+      done
+      IFS= read -r CASC_RELOAD_TOKEN < /run/secrets/jenkins/reload-token || :
+      : "${CASC_RELOAD_TOKEN:?}"
+      install -m 0400 /run/secrets/jenkins/reload-token /run/reload/reload-token
+      export CASC_RELOAD_TOKEN
+      exec /usr/local/bin/jenkins.sh --httpPort=8080
   resources:
     requests:
       cpu: 200m
@@ -19,10 +96,16 @@ controller:
     limits:
       cpu: null
       memory: 2Gi
-  javaOpts: "-XX:MaxRAMPercentage=50 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+  javaOpts: "-Xmx768m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Djenkins.model.Jenkins.slaveAgentPort=50000 -Djenkins.model.Jenkins.slaveAgentPortEnforce=true"
+  agentListenerPort: 50000
   probes:
     startupProbe:
       failureThreshold: 30
+      httpGet:
+        path: /health/
+    readinessProbe:
+      httpGet:
+        path: /health/
   admin:
     createSecret: false
     existingSecret: jenkins-admin
@@ -118,13 +201,6 @@ controller:
   installLatestSpecifiedPlugins: false
   overwritePlugins: true
   additionalExistingSecrets:
-    - { name: jenkins-github-app, keyName: app-id }
-    - { name: jenkins-github-app, keyName: private-key }
-    - { name: jenkins-gitops-deploy, keyName: private-key }
-    - { name: jenkins-cloudflare-pages, keyName: api-token }
-    - { name: jenkins-cloudflare-pages, keyName: account-id }
-    - { name: jenkins-chat-webhook, keyName: url }
-    - { name: jenkins-github-hook-token, keyName: token }
     - { name: jenkins-oidc-signing-key, keyName: private-key }
   JCasC:
     defaultConfig: false
@@ -142,6 +218,9 @@ controller:
                   # change this: the display name of the admin user
                   name: "Admin"
                   password: "${chart-admin-password}"
+                - id: "ci-bot"
+                  name: "CI bot"
+                  password: "${readFile:/run/secrets/jenkins/ci-bot-password}"
           authorizationStrategy:
             globalMatrix:
               entries:
@@ -149,6 +228,14 @@ controller:
                     name: "${chart-admin-username}"
                     permissions:
                       - "Overall/Administer"
+                - user:
+                    name: "ci-bot"
+                    permissions:
+                      - "Overall/Read"
+                      - "Job/Read"
+                      - "Job/Build"
+                      - "Job/Cancel"
+                      - "Job/Delete"
           crumbIssuer: "standard"
           markupFormatter: "plainText"
         security:
@@ -172,7 +259,6 @@ controller:
                   count: 5
       cloud: |
         jenkins:
-          slaveAgentPort: 50000
           clouds:
             - kubernetes:
                 name: "kubernetes"
@@ -222,7 +308,11 @@ controller:
                           - name: jnlp
                             image: docker.io/jenkins/inbound-agent:3395.v6e5377b_0fb_3c-2-jdk25@sha256:0b61bd4b1bb99d3bed0abf35e6e512405eb0de77d34acf5958c8fe345cb209fd
                             imagePullPolicy: IfNotPresent
+                            env:
+                              - name: HOME
+                                value: /home/jenkins/agent
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -237,6 +327,9 @@ controller:
                                 memory: 256Mi
                               limits:
                                 memory: 256Mi
+                            volumeMounts:
+                              - name: tmp-jnlp
+                                mountPath: /tmp
                           - name: trivy
                             image: docker.io/aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
                             imagePullPolicy: IfNotPresent
@@ -248,6 +341,7 @@ controller:
                               - name: TRIVY_CACHE_DIR
                                 value: /trivy-cache
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -267,13 +361,19 @@ controller:
                                 mountPath: /work
                               - name: trivy-cache
                                 mountPath: /trivy-cache
+                              - name: tmp-trivy
+                                mountPath: /tmp
                           - name: tools
                             # change this: the tools image and its digest
-                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/ci-tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
                             imagePullPolicy: IfNotPresent
                             command: ["cat"]
                             tty: true
+                            env:
+                              - name: HOME
+                                value: /work
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -291,12 +391,20 @@ controller:
                             volumeMounts:
                               - name: work
                                 mountPath: /work
+                              - name: tmp-tools
+                                mountPath: /tmp
                         volumes:
                           - name: work
                             emptyDir: {}
                           - name: trivy-cache
                             persistentVolumeClaim:
                               claimName: trivy-cache
+                          - name: tmp-jnlp
+                            emptyDir: {}
+                          - name: tmp-trivy
+                            emptyDir: {}
+                          - name: tmp-tools
+                            emptyDir: {}
                   - name: "pin"
                     label: "pin"
                     nodeUsageMode: EXCLUSIVE
@@ -333,7 +441,11 @@ controller:
                           - name: jnlp
                             image: docker.io/jenkins/inbound-agent:3395.v6e5377b_0fb_3c-2-jdk25@sha256:0b61bd4b1bb99d3bed0abf35e6e512405eb0de77d34acf5958c8fe345cb209fd
                             imagePullPolicy: IfNotPresent
+                            env:
+                              - name: HOME
+                                value: /home/jenkins/agent
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -348,13 +460,20 @@ controller:
                                 memory: 256Mi
                               limits:
                                 memory: 256Mi
+                            volumeMounts:
+                              - name: tmp-jnlp
+                                mountPath: /tmp
                           - name: tools
                             # change this: the tools image and its digest
-                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/ci-tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
                             imagePullPolicy: IfNotPresent
                             command: ["cat"]
                             tty: true
+                            env:
+                              - name: HOME
+                                value: /work
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -372,8 +491,14 @@ controller:
                             volumeMounts:
                               - name: work
                                 mountPath: /work
+                              - name: tmp-tools
+                                mountPath: /tmp
                         volumes:
                           - name: work
+                            emptyDir: {}
+                          - name: tmp-jnlp
+                            emptyDir: {}
+                          - name: tmp-tools
                             emptyDir: {}
                   - name: "terraform"
                     label: "terraform"
@@ -411,7 +536,11 @@ controller:
                           - name: jnlp
                             image: docker.io/jenkins/inbound-agent:3395.v6e5377b_0fb_3c-2-jdk25@sha256:0b61bd4b1bb99d3bed0abf35e6e512405eb0de77d34acf5958c8fe345cb209fd
                             imagePullPolicy: IfNotPresent
+                            env:
+                              - name: HOME
+                                value: /home/jenkins/agent
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -426,13 +555,20 @@ controller:
                                 memory: 256Mi
                               limits:
                                 memory: 256Mi
+                            volumeMounts:
+                              - name: tmp-jnlp
+                                mountPath: /tmp
                           - name: tools
                             # change this: the tools image and its digest
-                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/ci-tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
                             imagePullPolicy: IfNotPresent
                             command: ["cat"]
                             tty: true
+                            env:
+                              - name: HOME
+                                value: /home/jenkins/agent
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -447,6 +583,14 @@ controller:
                                 memory: 1Gi
                               limits:
                                 memory: 1Gi
+                            volumeMounts:
+                              - name: tmp-tools
+                                mountPath: /tmp
+                        volumes:
+                          - name: tmp-jnlp
+                            emptyDir: {}
+                          - name: tmp-tools
+                            emptyDir: {}
                   - name: "pages"
                     label: "pages"
                     nodeUsageMode: EXCLUSIVE
@@ -483,7 +627,11 @@ controller:
                           - name: jnlp
                             image: docker.io/jenkins/inbound-agent:3395.v6e5377b_0fb_3c-2-jdk25@sha256:0b61bd4b1bb99d3bed0abf35e6e512405eb0de77d34acf5958c8fe345cb209fd
                             imagePullPolicy: IfNotPresent
+                            env:
+                              - name: HOME
+                                value: /home/jenkins/agent
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -498,6 +646,9 @@ controller:
                                 memory: 256Mi
                               limits:
                                 memory: 256Mi
+                            volumeMounts:
+                              - name: tmp-jnlp
+                                mountPath: /tmp
                           - name: node
                             image: docker.io/library/node:22.22.3-bookworm-slim@sha256:e21fc383b50d5347dc7a9f1cae45b8f4e2f0d39f7ade28e4eef7d2934522b752
                             imagePullPolicy: IfNotPresent
@@ -509,6 +660,7 @@ controller:
                               - name: PATH
                                 value: /work/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -526,13 +678,19 @@ controller:
                             volumeMounts:
                               - name: work
                                 mountPath: /work
+                              - name: tmp-node
+                                mountPath: /tmp
                           - name: tools
                             # change this: the tools image and its digest
-                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/ci-tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
                             imagePullPolicy: IfNotPresent
                             command: ["cat"]
                             tty: true
+                            env:
+                              - name: HOME
+                                value: /work
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -550,6 +708,8 @@ controller:
                             volumeMounts:
                               - name: work
                                 mountPath: /work
+                              - name: tmp-tools
+                                mountPath: /tmp
                           - name: osv
                             image: ghcr.io/google/osv-scanner:v2.7.0@sha256:4f3b7e2c64b9d38a5febc5a7e4a3dfef1d1362f726dea7a2ef4762b46469fcd0
                             imagePullPolicy: IfNotPresent
@@ -559,6 +719,7 @@ controller:
                               - name: HOME
                                 value: /work
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -576,8 +737,18 @@ controller:
                             volumeMounts:
                               - name: work
                                 mountPath: /work
+                              - name: tmp-osv
+                                mountPath: /tmp
                         volumes:
                           - name: work
+                            emptyDir: {}
+                          - name: tmp-jnlp
+                            emptyDir: {}
+                          - name: tmp-node
+                            emptyDir: {}
+                          - name: tmp-tools
+                            emptyDir: {}
+                          - name: tmp-osv
                             emptyDir: {}
                   # change this: the test pod of example-api
                   - name: "test-example-api"
@@ -616,7 +787,11 @@ controller:
                           - name: jnlp
                             image: docker.io/jenkins/inbound-agent:3395.v6e5377b_0fb_3c-2-jdk25@sha256:0b61bd4b1bb99d3bed0abf35e6e512405eb0de77d34acf5958c8fe345cb209fd
                             imagePullPolicy: IfNotPresent
+                            env:
+                              - name: HOME
+                                value: /home/jenkins/agent
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -631,8 +806,12 @@ controller:
                                 memory: 256Mi
                               limits:
                                 memory: 256Mi
+                            volumeMounts:
+                              - name: tmp-jnlp
+                                mountPath: /tmp
                           - name: gradle
-                            image: docker.io/library/eclipse-temurin:25.0.5_8-jdk-noble@sha256:95e350ad1eb738f943e141640f7e3d797e483359a3b33c3864255bfd1ad71f8a
+                            # change this: the tools image and its digest
+                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
                             imagePullPolicy: IfNotPresent
                             command: ["sh", "-c", "sleep infinity & wait"]
                             tty: true
@@ -640,6 +819,7 @@ controller:
                               - name: HOME
                                 value: /work
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -660,6 +840,8 @@ controller:
                               - name: gradle-cache
                                 mountPath: /cache
                                 readOnly: true
+                              - name: tmp-gradle
+                                mountPath: /tmp
                           - name: trivy
                             image: docker.io/aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
                             imagePullPolicy: IfNotPresent
@@ -671,6 +853,7 @@ controller:
                               - name: TRIVY_CACHE_DIR
                                 value: /trivy-cache
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -691,6 +874,8 @@ controller:
                               - name: trivy-cache
                                 mountPath: /trivy-cache
                                 readOnly: true
+                              - name: tmp-trivy
+                                mountPath: /tmp
                         volumes:
                           - name: work
                             emptyDir: {}
@@ -702,6 +887,12 @@ controller:
                             persistentVolumeClaim:
                               claimName: trivy-cache
                               readOnly: true
+                          - name: tmp-jnlp
+                            emptyDir: {}
+                          - name: tmp-gradle
+                            emptyDir: {}
+                          - name: tmp-trivy
+                            emptyDir: {}
                   # change this: the dev test pod of example-api
                   - name: "test-example-api-dev"
                     label: "test-example-api-dev"
@@ -739,7 +930,11 @@ controller:
                           - name: jnlp
                             image: docker.io/jenkins/inbound-agent:3395.v6e5377b_0fb_3c-2-jdk25@sha256:0b61bd4b1bb99d3bed0abf35e6e512405eb0de77d34acf5958c8fe345cb209fd
                             imagePullPolicy: IfNotPresent
+                            env:
+                              - name: HOME
+                                value: /home/jenkins/agent
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -754,8 +949,12 @@ controller:
                                 memory: 256Mi
                               limits:
                                 memory: 256Mi
+                            volumeMounts:
+                              - name: tmp-jnlp
+                                mountPath: /tmp
                           - name: gradle
-                            image: docker.io/library/eclipse-temurin:25.0.5_8-jdk-noble@sha256:95e350ad1eb738f943e141640f7e3d797e483359a3b33c3864255bfd1ad71f8a
+                            # change this: the tools image and its digest
+                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
                             imagePullPolicy: IfNotPresent
                             command: ["sh", "-c", "sleep infinity & wait"]
                             tty: true
@@ -763,6 +962,7 @@ controller:
                               - name: HOME
                                 value: /work
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -780,6 +980,8 @@ controller:
                             volumeMounts:
                               - name: work
                                 mountPath: /work
+                              - name: tmp-gradle
+                                mountPath: /tmp
                           - name: trivy
                             image: docker.io/aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
                             imagePullPolicy: IfNotPresent
@@ -791,6 +993,7 @@ controller:
                               - name: TRIVY_CACHE_DIR
                                 value: /trivy-cache
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -811,6 +1014,8 @@ controller:
                               - name: trivy-cache
                                 mountPath: /trivy-cache
                                 readOnly: true
+                              - name: tmp-trivy
+                                mountPath: /tmp
                         volumes:
                           - name: work
                             emptyDir: {}
@@ -818,6 +1023,12 @@ controller:
                             persistentVolumeClaim:
                               claimName: trivy-cache
                               readOnly: true
+                          - name: tmp-jnlp
+                            emptyDir: {}
+                          - name: tmp-gradle
+                            emptyDir: {}
+                          - name: tmp-trivy
+                            emptyDir: {}
                   # change this: the test pod of example-web
                   - name: "test-example-web"
                     label: "test-example-web"
@@ -855,7 +1066,11 @@ controller:
                           - name: jnlp
                             image: docker.io/jenkins/inbound-agent:3395.v6e5377b_0fb_3c-2-jdk25@sha256:0b61bd4b1bb99d3bed0abf35e6e512405eb0de77d34acf5958c8fe345cb209fd
                             imagePullPolicy: IfNotPresent
+                            env:
+                              - name: HOME
+                                value: /home/jenkins/agent
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -870,6 +1085,9 @@ controller:
                                 memory: 256Mi
                               limits:
                                 memory: 256Mi
+                            volumeMounts:
+                              - name: tmp-jnlp
+                                mountPath: /tmp
                           - name: node
                             image: docker.io/library/node:22.22.3-bookworm-slim@sha256:e21fc383b50d5347dc7a9f1cae45b8f4e2f0d39f7ade28e4eef7d2934522b752
                             imagePullPolicy: IfNotPresent
@@ -881,6 +1099,7 @@ controller:
                               - name: PATH
                                 value: /work/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -901,6 +1120,8 @@ controller:
                               - name: pnpm-cache
                                 mountPath: /cache
                                 readOnly: true
+                              - name: tmp-node
+                                mountPath: /tmp
                         volumes:
                           - name: work
                             emptyDir: {}
@@ -908,6 +1129,10 @@ controller:
                             persistentVolumeClaim:
                               claimName: pnpm-cache
                               readOnly: true
+                          - name: tmp-jnlp
+                            emptyDir: {}
+                          - name: tmp-node
+                            emptyDir: {}
                   # change this: the dev test pod of example-web
                   - name: "test-example-web-dev"
                     label: "test-example-web-dev"
@@ -945,7 +1170,11 @@ controller:
                           - name: jnlp
                             image: docker.io/jenkins/inbound-agent:3395.v6e5377b_0fb_3c-2-jdk25@sha256:0b61bd4b1bb99d3bed0abf35e6e512405eb0de77d34acf5958c8fe345cb209fd
                             imagePullPolicy: IfNotPresent
+                            env:
+                              - name: HOME
+                                value: /home/jenkins/agent
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -960,6 +1189,9 @@ controller:
                                 memory: 256Mi
                               limits:
                                 memory: 256Mi
+                            volumeMounts:
+                              - name: tmp-jnlp
+                                mountPath: /tmp
                           - name: node
                             image: docker.io/library/node:22.22.3-bookworm-slim@sha256:e21fc383b50d5347dc7a9f1cae45b8f4e2f0d39f7ade28e4eef7d2934522b752
                             imagePullPolicy: IfNotPresent
@@ -971,6 +1203,7 @@ controller:
                               - name: PATH
                                 value: /work/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -988,8 +1221,14 @@ controller:
                             volumeMounts:
                               - name: work
                                 mountPath: /work
+                              - name: tmp-node
+                                mountPath: /tmp
                         volumes:
                           - name: work
+                            emptyDir: {}
+                          - name: tmp-jnlp
+                            emptyDir: {}
+                          - name: tmp-node
                             emptyDir: {}
                   - name: "fetch"
                     label: "fetch"
@@ -1027,7 +1266,11 @@ controller:
                           - name: jnlp
                             image: docker.io/jenkins/inbound-agent:3395.v6e5377b_0fb_3c-2-jdk25@sha256:0b61bd4b1bb99d3bed0abf35e6e512405eb0de77d34acf5958c8fe345cb209fd
                             imagePullPolicy: IfNotPresent
+                            env:
+                              - name: HOME
+                                value: /home/jenkins/agent
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -1042,9 +1285,12 @@ controller:
                                 memory: 256Mi
                               limits:
                                 memory: 256Mi
+                            volumeMounts:
+                              - name: tmp-jnlp
+                                mountPath: /tmp
                           - name: tools
                             # change this: the tools image and its digest
-                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/ci-tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
                             imagePullPolicy: IfNotPresent
                             command: ["cat"]
                             tty: true
@@ -1052,6 +1298,7 @@ controller:
                               - name: HOME
                                 value: /work
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -1073,6 +1320,8 @@ controller:
                                 mountPath: /gradle-cache
                               - name: pnpm-cache
                                 mountPath: /pnpm-cache
+                              - name: tmp-tools
+                                mountPath: /tmp
                           - name: osv
                             image: ghcr.io/google/osv-scanner:v2.7.0@sha256:4f3b7e2c64b9d38a5febc5a7e4a3dfef1d1362f726dea7a2ef4762b46469fcd0
                             imagePullPolicy: IfNotPresent
@@ -1082,6 +1331,7 @@ controller:
                               - name: HOME
                                 value: /work
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -1099,6 +1349,8 @@ controller:
                             volumeMounts:
                               - name: work
                                 mountPath: /work
+                              - name: tmp-osv
+                                mountPath: /tmp
                         volumes:
                           - name: work
                             emptyDir: {}
@@ -1108,6 +1360,12 @@ controller:
                           - name: pnpm-cache
                             persistentVolumeClaim:
                               claimName: pnpm-cache
+                          - name: tmp-jnlp
+                            emptyDir: {}
+                          - name: tmp-tools
+                            emptyDir: {}
+                          - name: tmp-osv
+                            emptyDir: {}
                   - name: "fetch-dev"
                     label: "fetch-dev"
                     nodeUsageMode: EXCLUSIVE
@@ -1144,7 +1402,11 @@ controller:
                           - name: jnlp
                             image: docker.io/jenkins/inbound-agent:3395.v6e5377b_0fb_3c-2-jdk25@sha256:0b61bd4b1bb99d3bed0abf35e6e512405eb0de77d34acf5958c8fe345cb209fd
                             imagePullPolicy: IfNotPresent
+                            env:
+                              - name: HOME
+                                value: /home/jenkins/agent
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -1159,9 +1421,12 @@ controller:
                                 memory: 256Mi
                               limits:
                                 memory: 256Mi
+                            volumeMounts:
+                              - name: tmp-jnlp
+                                mountPath: /tmp
                           - name: tools
                             # change this: the tools image and its digest
-                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/ci-tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
                             imagePullPolicy: IfNotPresent
                             command: ["cat"]
                             tty: true
@@ -1169,6 +1434,7 @@ controller:
                               - name: HOME
                                 value: /work
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -1186,6 +1452,8 @@ controller:
                             volumeMounts:
                               - name: work
                                 mountPath: /work
+                              - name: tmp-tools
+                                mountPath: /tmp
                           - name: osv
                             image: ghcr.io/google/osv-scanner:v2.7.0@sha256:4f3b7e2c64b9d38a5febc5a7e4a3dfef1d1362f726dea7a2ef4762b46469fcd0
                             imagePullPolicy: IfNotPresent
@@ -1195,6 +1463,7 @@ controller:
                               - name: HOME
                                 value: /work
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -1212,8 +1481,16 @@ controller:
                             volumeMounts:
                               - name: work
                                 mountPath: /work
+                              - name: tmp-osv
+                                mountPath: /tmp
                         volumes:
                           - name: work
+                            emptyDir: {}
+                          - name: tmp-jnlp
+                            emptyDir: {}
+                          - name: tmp-tools
+                            emptyDir: {}
+                          - name: tmp-osv
                             emptyDir: {}
             - kubernetes:
                 name: "kubernetes-build"
@@ -1264,7 +1541,11 @@ controller:
                           - name: jnlp
                             image: docker.io/jenkins/inbound-agent:3395.v6e5377b_0fb_3c-2-jdk25@sha256:0b61bd4b1bb99d3bed0abf35e6e512405eb0de77d34acf5958c8fe345cb209fd
                             imagePullPolicy: IfNotPresent
+                            env:
+                              - name: HOME
+                                value: /home/jenkins/agent
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -1279,6 +1560,9 @@ controller:
                                 memory: 256Mi
                               limits:
                                 memory: 256Mi
+                            volumeMounts:
+                              - name: tmp-jnlp
+                                mountPath: /tmp
                           - name: buildkit
                             image: docker.io/moby/buildkit:v0.34.2-rootless@sha256:c8252268760e1baba80780d63d738ef9f260fb7c7c0973c78494cb9ddd99eda1
                             imagePullPolicy: IfNotPresent
@@ -1308,11 +1592,15 @@ controller:
                                 mountPath: /home/user/.local/share/buildkit
                           - name: tools
                             # change this: the tools image and its digest
-                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/ci-tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
                             imagePullPolicy: IfNotPresent
                             command: ["cat"]
                             tty: true
+                            env:
+                              - name: HOME
+                                value: /work
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -1330,12 +1618,18 @@ controller:
                             volumeMounts:
                               - name: work
                                 mountPath: /work
+                              - name: tmp-tools
+                                mountPath: /tmp
                         volumes:
                           - name: work
                             emptyDir: {}
                           - name: buildkit-cache
                             persistentVolumeClaim:
                               claimName: buildkit-cache
+                          - name: tmp-jnlp
+                            emptyDir: {}
+                          - name: tmp-tools
+                            emptyDir: {}
                   - name: "build-production"
                     label: "build-production"
                     namespace: "ci-build"
@@ -1373,7 +1667,11 @@ controller:
                           - name: jnlp
                             image: docker.io/jenkins/inbound-agent:3395.v6e5377b_0fb_3c-2-jdk25@sha256:0b61bd4b1bb99d3bed0abf35e6e512405eb0de77d34acf5958c8fe345cb209fd
                             imagePullPolicy: IfNotPresent
+                            env:
+                              - name: HOME
+                                value: /home/jenkins/agent
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -1388,6 +1686,9 @@ controller:
                                 memory: 256Mi
                               limits:
                                 memory: 256Mi
+                            volumeMounts:
+                              - name: tmp-jnlp
+                                mountPath: /tmp
                           - name: buildkit
                             image: docker.io/moby/buildkit:v0.34.2-rootless@sha256:c8252268760e1baba80780d63d738ef9f260fb7c7c0973c78494cb9ddd99eda1
                             imagePullPolicy: IfNotPresent
@@ -1417,11 +1718,15 @@ controller:
                                 mountPath: /home/user/.local/share/buildkit
                           - name: tools
                             # change this: the tools image and its digest
-                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/ci-tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
                             imagePullPolicy: IfNotPresent
                             command: ["cat"]
                             tty: true
+                            env:
+                              - name: HOME
+                                value: /work
                             securityContext:
+                              readOnlyRootFilesystem: true
                               runAsNonRoot: true
                               runAsUser: 1000
                               runAsGroup: 1000
@@ -1439,12 +1744,18 @@ controller:
                             volumeMounts:
                               - name: work
                                 mountPath: /work
+                              - name: tmp-tools
+                                mountPath: /tmp
                         volumes:
                           - name: work
                             emptyDir: {}
                           - name: buildkit-cache
                             persistentVolumeClaim:
                               claimName: buildkit-production-cache
+                          - name: tmp-jnlp
+                            emptyDir: {}
+                          - name: tmp-tools
+                            emptyDir: {}
       aws-identity: |
         jenkins:
           globalNodeProperties:
@@ -1456,24 +1767,60 @@ controller:
                   - key: "AWS_DEFAULT_REGION"
                     # change this: the AWS region
                     value: "eu-west-1"
-                  - key: "AWS_ROLE_TERRAFORM"
+                  - key: "AWS_ROLE_TERRAFORM_PLAN"
                     # change this: the role ARN from the Terraform output
-                    value: "arn:aws:iam::123456789012:role/gitops/gitops-terraform"
+                    value: "arn:aws:iam::123456789012:role/gitops/gitops-terraform-plan"
+                  - key: "AWS_ROLE_TERRAFORM_APPLY"
+                    # change this: the role ARN from the Terraform output
+                    value: "arn:aws:iam::123456789012:role/gitops/gitops-terraform-apply"
                   - key: "AWS_ROLE_CONFIG_READ"
                     # change this: the role ARN from the Terraform output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-deploy-config-read"
                   - key: "AWS_ROLE_IMAGE_SIGNING"
                     # change this: the role ARN from the Terraform output
-                    value: "arn:aws:iam::123456789012:role/gitops/gitops-image-signing"
-                  - key: "AWS_ROLE_ECR_PUSH"
+                    value: "arn:aws:iam::123456789012:role/gitops/gitops-app-image-signing"
+                  - key: "AWS_ROLE_CI_IMAGE_SIGNING"
                     # change this: the role ARN from the Terraform output
-                    value: "arn:aws:iam::123456789012:role/gitops/gitops-jenkins-push"
+                    value: "arn:aws:iam::123456789012:role/gitops/gitops-ci-image-signing"
+                  - key: "AWS_ROLE_ECR_PUSH_EXAMPLE_API"
+                    # change this: the role ARN from the Terraform output
+                    value: "arn:aws:iam::123456789012:role/gitops/gitops-jenkins-example-api-push"
+                  - key: "AWS_ROLE_ECR_PUSH_EXAMPLE_WEB"
+                    # change this: the role ARN from the Terraform output
+                    value: "arn:aws:iam::123456789012:role/gitops/gitops-jenkins-example-web-push"
                   - key: "AWS_ROLE_ECR_PULL"
                     # change this: the role ARN from the Terraform output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-jenkins-pull"
+                  - key: "AWS_ROLE_IMAGE_DIGEST_READ"
+                    # change this: the role ARN from the Terraform output
+                    value: "arn:aws:iam::123456789012:role/gitops/gitops-eu-west-1-prod-image-digest-read"
                   - key: "AWS_ROLE_DEPENDENCY_FETCH"
                     # change this: the role ARN from the Terraform output
                     value: "arn:aws:iam::123456789012:role/gitops/gitops-eu-west-1-prod-dependency-fetch"
+                  - key: "AWS_ROLE_IMAGE_PUSH_TOOLS"
+                    # change this: the role ARN from the Terraform output
+                    value: "arn:aws:iam::123456789012:role/gitops/gitops-jenkins-tools-image-push"
+                  - key: "AWS_ROLE_IMAGE_PUSH_JOB_STARTER"
+                    # change this: the role ARN from the Terraform output
+                    value: "arn:aws:iam::123456789012:role/gitops/gitops-jenkins-job-starter-image-push"
+                  - key: "AWS_ROLE_DEPLOY_REQUEST"
+                    # change this: the role ARN from the Terraform output
+                    value: "arn:aws:iam::123456789012:role/gitops/gitops-deploy-request"
+                  - key: "AWS_ROLE_DEPLOY_PIN"
+                    # change this: the role ARN from the Terraform output
+                    value: "arn:aws:iam::123456789012:role/gitops/gitops-deploy-pin"
+                  - key: "AWS_ROLE_DEV_DEPLOY_PIN"
+                    # change this: the role ARN from the Terraform output
+                    value: "arn:aws:iam::123456789012:role/gitops/gitops-eu-west-1-prod-dev-deploy-pin"
+                  - key: "AWS_ROLE_DEV_DEPLOY_REQUEST"
+                    # change this: the role ARN from the Terraform output
+                    value: "arn:aws:iam::123456789012:role/gitops/gitops-eu-west-1-prod-dev-deploy-request"
+                  - key: "AWS_ROLE_DEV_DEPLOY_DECISION"
+                    # change this: the role ARN from the Terraform output
+                    value: "arn:aws:iam::123456789012:role/gitops/gitops-eu-west-1-prod-dev-deploy-decision"
+                  - key: "AWS_ROLE_APPROVAL_READ"
+                    # change this: the role ARN from the Terraform output
+                    value: "arn:aws:iam::123456789012:role/gitops/gitops-eu-west-1-prod-approval-read"
                   - key: "CODEARTIFACT_DOMAIN"
                     # change this: the CodeArtifact domain
                     value: "gitops-eu-west-1-prod-dependencies"
@@ -1497,31 +1844,75 @@ controller:
               - credentials:
                   - gitHubApp:
                       id: "github-app"
-                      appID: "${jenkins-github-app-app-id}"
-                      privateKey: "${jenkins-github-app-private-key}"
+                      appID: "${readFile:/run/secrets/jenkins/github-app-id}"
+                      privateKey: "${readFile:/run/secrets/jenkins/github-app-private-key}"
                       # change this: the GitHub org of the GitHub App
                       owner: "your-org"
+                  - gitHubApp:
+                      id: "github-read-gitops"
+                      description: "GitHub read-only access to gitops"
+                      appID: "${readFile:/run/start-secrets/GITHUB_READ_APP_ID}"
+                      privateKey: "${readFile:/run/start-secrets/GITHUB_READ_APP_PRIVATE_KEY}"
+                      repositoryAccessStrategy:
+                        specificRepositories:
+                          # change this: the GitHub org of the GitHub App
+                          owner: "your-org"
+                          # change this: the GitHub repository name
+                          repositories: ["gitops"]
+                  - gitHubApp:
+                      id: "github-read-ci-library"
+                      description: "GitHub read-only access to ci-library"
+                      appID: "${readFile:/run/start-secrets/GITHUB_READ_APP_ID}"
+                      privateKey: "${readFile:/run/start-secrets/GITHUB_READ_APP_PRIVATE_KEY}"
+                      repositoryAccessStrategy:
+                        specificRepositories:
+                          # change this: the GitHub org of the GitHub App
+                          owner: "your-org"
+                          # change this: the GitHub repository name
+                          repositories: ["ci-library"]
+                  - gitHubApp:
+                      id: "github-read"
+                      description: "GitHub read-only access to gitops"
+                      appID: "${readFile:/run/start-secrets/GITHUB_READ_APP_ID}"
+                      privateKey: "${readFile:/run/start-secrets/GITHUB_READ_APP_PRIVATE_KEY}"
+                      repositoryAccessStrategy:
+                        specificRepositories:
+                          # change this: the GitHub org of the GitHub App
+                          owner: "your-org"
+                          # change this: the GitHub repository name
+                          repositories: ["gitops"]
+                  - gitHubApp:
+                      id: "github-release-gitops"
+                      description: "GitHub App for releases"
+                      appID: "${readFile:/run/start-secrets/GITHUB_RELEASE_APP_ID}"
+                      privateKey: "${readFile:/run/start-secrets/GITHUB_RELEASE_APP_PRIVATE_KEY}"
+                      repositoryAccessStrategy:
+                        specificRepositories:
+                          # change this: the GitHub org of the GitHub App
+                          owner: "your-org"
+                          # change this: the GitHub repository name
+                          repositories: ["gitops"]
                   - basicSSHUserPrivateKey:
                       id: "gitops-deploy"
                       scope: GLOBAL
                       username: "git"
                       privateKeySource:
                         directEntry:
-                          privateKey: "${jenkins-gitops-deploy-private-key}"
+                          privateKey: "${readFile:/run/secrets/jenkins/gitops-deploy-private-key}"
                   - usernamePassword:
                       id: "cloudflare-pages"
                       scope: GLOBAL
-                      username: "${jenkins-cloudflare-pages-account-id}"
+                      username: "${readFile:/run/secrets/jenkins/cloudflare-pages-account-id}"
                       usernameSecret: true
-                      password: "${jenkins-cloudflare-pages-api-token}"
+                      password: "${readFile:/run/secrets/jenkins/cloudflare-pages-api-token}"
                   - string:
                       id: "chat-webhook"
                       scope: GLOBAL
-                      secret: "${jenkins-chat-webhook-url}"
+                      secret: "${readFile:/run/secrets/jenkins/chat-webhook-url}"
                   - string:
                       id: "github-hook-token"
                       scope: GLOBAL
-                      secret: "${jenkins-github-hook-token-token}"
+                      secret: "${readFile:/run/secrets/jenkins/github-hook-token}"
                   - idTokenFile:
                       id: "aws-infra"
                       scope: GLOBAL
@@ -1564,18 +1955,159 @@ controller:
                       # change this: the OIDC issuer address
                       issuer: "https://gitops-jenkins-oidc-123456789012.s3.eu-west-1.amazonaws.com/jenkins"
                       audience: "aws-dependency-fetch"
+                  - idTokenFile:
+                      id: "aws-deploy-request"
+                      scope: GLOBAL
+                      description: "AWS deploy request"
+                      # change this: the OIDC issuer address
+                      issuer: "https://gitops-jenkins-oidc-123456789012.s3.eu-west-1.amazonaws.com/jenkins"
+                      audience: "aws-deploy-request"
+                  - idTokenFile:
+                      id: "aws-deploy-pin"
+                      scope: GLOBAL
+                      description: "AWS deploy pin"
+                      # change this: the OIDC issuer address
+                      issuer: "https://gitops-jenkins-oidc-123456789012.s3.eu-west-1.amazonaws.com/jenkins"
+                      audience: "aws-deploy-pin"
+                  - idTokenFile:
+                      id: "aws-dev-deploy-request"
+                      scope: GLOBAL
+                      description: "AWS dev deploy request"
+                      # change this: the OIDC issuer address
+                      issuer: "https://gitops-jenkins-oidc-123456789012.s3.eu-west-1.amazonaws.com/jenkins"
+                      audience: "aws-dev-deploy-request"
+                  - idTokenFile:
+                      id: "aws-dev-deploy-decision"
+                      scope: GLOBAL
+                      description: "AWS dev deploy decision"
+                      # change this: the OIDC issuer address
+                      issuer: "https://gitops-jenkins-oidc-123456789012.s3.eu-west-1.amazonaws.com/jenkins"
+                      audience: "aws-dev-deploy-decision"
+                  - idTokenFile:
+                      id: "aws-approval-read"
+                      scope: GLOBAL
+                      description: "AWS approval read"
+                      # change this: the OIDC issuer address
+                      issuer: "https://gitops-jenkins-oidc-123456789012.s3.eu-west-1.amazonaws.com/jenkins"
+                      audience: "aws-approval-read"
+                  - idTokenFile:
+                      id: "vault-infra"
+                      scope: GLOBAL
+                      description: "Vault Terraform"
+                      # change this: the OIDC issuer address
+                      issuer: "https://gitops-jenkins-oidc-123456789012.s3.eu-west-1.amazonaws.com/jenkins"
+                      audience: "vault-infra"
+      credential-key-restore: |
+        jobs:
+          - script: |
+              import com.cloudbees.plugins.credentials.SystemCredentialsProvider
+              import com.cloudbees.plugins.credentials.domains.Domain
+              import groovy.json.JsonOutput
+              import java.net.URI
+              import java.net.http.HttpClient
+              import java.net.http.HttpRequest
+              import java.net.http.HttpResponse
+              import java.security.KeyFactory
+              import java.security.MessageDigest
+              import java.security.interfaces.RSAPrivateCrtKey
+              import java.security.spec.PKCS8EncodedKeySpec
+              import java.time.Duration
+              import java.util.logging.Level
+              import java.util.logging.Logger
+              import jenkins.model.Jenkins
+
+              def titles = ['aws-infra': 'AWS Terraform', 'aws-config-read': 'AWS config read', 'aws-image-signing': 'AWS image signing', 'aws-image-push': 'AWS image push', 'aws-image-pull': 'AWS image pull', 'aws-dependency-fetch': 'AWS dependency fetch', 'aws-deploy-request': 'AWS deploy request', 'aws-deploy-pin': 'AWS deploy pin', 'aws-dev-deploy-request': 'AWS dev deploy request', 'aws-dev-deploy-decision': 'AWS dev deploy decision', 'aws-approval-read': 'AWS approval read', 'vault-infra': 'Vault Terraform']
+              def keyFile = new File('/run/secrets/additional/jenkins-oidc-signing-key-private-key')
+              def webhookFile = new File('/run/secrets/jenkins/chat-webhook-url')
+              def log = Logger.getLogger('casc-credential-key-restore')
+              def say = { level, text -> log.logp(level, 'casc-credential-key-restore', 'restore', text) }
+              def restored = 0
+              def removed = 0
+              try {
+                def store = SystemCredentialsProvider.getInstance().getStore()
+                def declared = [:]
+                titles.each { credentialId, title ->
+                  def generated = store.getCredentials(Domain.global()).find { it.class.name == 'io.jenkins.plugins.oidc_provider.IdTokenFileCredentials' && it.id == credentialId }
+                  if (generated == null) {
+                    say(Level.SEVERE, "^${title}: credential ^${credentialId} is missing after JCasC, builds fail until JCasC declares it")
+                  } else {
+                    declared[credentialId] = generated
+                  }
+                }
+                def remove = { credentialId, reason ->
+                  store.removeCredentials(Domain.global(), declared[credentialId])
+                  removed++
+                  say(Level.SEVERE, "^${titles[credentialId]}: removed ^${credentialId}, ^${reason}")
+                }
+
+                if (declared.isEmpty()) {
+                  return
+                }
+                if (!keyFile.isFile()) {
+                  declared.keySet().each { remove(it, "signing key file ^${keyFile} is missing") }
+                  return
+                }
+                def encoded
+                try {
+                  encoded = keyFile.text.trim()
+                  def privateKey = (RSAPrivateCrtKey) KeyFactory.getInstance('RSA').generatePrivate(new PKCS8EncodedKeySpec(Base64.decoder.decode(encoded)))
+                  def modulus = privateKey.modulus.toByteArray()
+                  def unsigned = modulus[0] == 0 ? Arrays.copyOfRange(modulus, 1, modulus.length) : modulus
+                  def n = Base64.urlEncoder.withoutPadding().encodeToString(unsigned)
+                  def fingerprint = MessageDigest.getInstance('SHA-256').digest(n.getBytes('US-ASCII')).encodeHex().toString()
+                  say(Level.INFO, "read the signing key, sha256 of n is ^${fingerprint}")
+                } catch (Exception failure) {
+                  declared.keySet().each { remove(it, "the signing key file is not a Base64 PKCS#8 RSA key: ^${failure.class.name}") }
+                  return
+                }
+                declared.each { credentialId, generated ->
+                  try {
+                    def xml = """<io.jenkins.plugins.oidc__provider.IdTokenFileCredentials>
+                  <scope>GLOBAL</scope>
+                  <id>^${credentialId}</id>
+                  <description>^${generated.description}</description>
+                  <privateKey>^${encoded}</privateKey>
+                  <issuer>^${generated.issuer}</issuer>
+                  <audience>^${generated.audience}</audience>
+                </io.jenkins.plugins.oidc__provider.IdTokenFileCredentials>"""
+                    store.updateCredentials(Domain.global(), generated, Jenkins.XSTREAM2.fromXML(xml))
+                    say(Level.INFO, "^${titles[credentialId]}: restored the signing key into ^${credentialId}")
+                    restored++
+                  } catch (Exception failure) {
+                    remove(credentialId, "the credential store did not take the restored key: ^${failure.class.name}")
+                  }
+                }
+              } catch (Throwable failure) {
+                say(Level.SEVERE, "the signing key restore stopped: ^${failure.class.name}")
+              } finally {
+                def summary = "restored ^${restored} of ^${titles.size()}, removed ^${removed}"
+                if (restored == titles.size()) {
+                  say(Level.INFO, summary)
+                } else {
+                  say(Level.SEVERE, summary)
+                  try {
+                    def body = JsonOutput.toJson([content: "Jenkins signing key: ^${summary}. AWS and Vault logins of the credentials that were not restored fail until a config apply restores all ^${titles.size()}. Log: kubectl -n jenkins logs jenkins-0 -c jenkins | grep casc-credential-key-restore", allowed_mentions: [parse: []]])
+                    def request = HttpRequest.newBuilder(URI.create(webhookFile.text.trim())).timeout(Duration.ofSeconds(5)).header('Content-Type', 'application/json').POST(HttpRequest.BodyPublishers.ofString(body)).build()
+                    def client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build()
+                    say(Level.INFO, "Chat endpoint returned ^${client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()}")
+                  } catch (Throwable failure) {
+                    say(Level.SEVERE, "the chat post failed: ^${failure.class.name}")
+                  }
+                }
+              }
       libraries: |
         unclassified:
           globalLibraries:
             libraries:
               - name: "ci"
-                # change this: the commit of the pipeline library
-                defaultVersion: "0000000000000000000000000000000000000000"
+                # change this: the pipeline library tag
+                defaultVersion: "lib-v1.0.0"
                 allowVersionOverride: false
                 implicit: false
                 includeInChangesets: false
                 retriever:
                   modernSCM:
+                    libraryPath: "library/"
                     scm:
                       git:
                         id: "ci-library"
@@ -1626,10 +2158,14 @@ controller:
                 }
               }
 
-              libraryJob('check-certificates', [], 'checkCertificates()', 'H 6 * * 1')
+              libraryJob('gitops-certificate-expiry', [], 'checkCertificates()', 'H 6 * * 1')
               libraryJob('infra-aws', ['SHA'], 'applyTerraform()', '')
-              libraryJob('scan-production-images', [], 'scanImages()', 'H 4 * * 1')
-              libraryJob('trivy-db-refresh', [], 'refreshTrivyDb()', 'H 3 * * *')
+              libraryJob('infra-aws-apply', ['REQUEST_ID'], 'applyTerraform.approved()', '')
+              libraryJob('approve-dev-deploy', ['REQUEST_ID', 'DECISION'], 'decideDevDeploy()', '')
+              libraryJob('gitops-release', ['REQUEST_ID'], 'releaseProd()', '')
+              libraryJob('missed-pushes', [], 'missedPushes()', 'H/15 * * * *')
+              libraryJob('scan-production-images', [], 'imageScans()', 'H 4 * * 1')
+              libraryJob('trivy-db-refresh', [], 'imageScans.refreshDb()', 'H 3 * * *')
 
               pipelineJob('seed-apps') {
                 properties {
@@ -1667,7 +2203,7 @@ controller:
                 }
                 stage('Map apps') {
                   container('tools') {
-                    sh 'python3 scripts/app_jobs.py environments > app-jobs.json'
+                    sh 'app_jobs ci environments > app-jobs.json'
                   }
                 }
                 stage('Generate jobs') {
@@ -1679,9 +2215,9 @@ controller:
                 }
               }
 
-              pipelineJob('github-dispatch') {
+              pipelineJob('gitops-job-requests') {
                 parameters {
-                  ['REPO', 'SENDER', 'REF', 'SHA', 'KIND'].each { stringParam(it, '', '') }
+                  ['REPO', 'SENDER', 'REF', 'SHA', 'KIND', 'APP', 'REQUEST_ID', 'BEFORE', 'HEAD_REPO'].each { stringParam(it, '', '') }
                 }
                 properties {
                   buildDiscarder {
@@ -1704,13 +2240,16 @@ controller:
                           genericVariable { key('REF'); value('$.ref'); expressionType('JSONPath'); regexpFilter(''); defaultValue('') }
                           genericVariable { key('SHA'); value('$.sha'); expressionType('JSONPath'); regexpFilter(''); defaultValue('') }
                           genericVariable { key('KIND'); value('$.kind'); expressionType('JSONPath'); regexpFilter(''); defaultValue('') }
+                          genericVariable { key('APP'); value('$.app'); expressionType('JSONPath'); regexpFilter(''); defaultValue('') }
+                          genericVariable { key('REQUEST_ID'); value('$.request_id'); expressionType('JSONPath'); regexpFilter(''); defaultValue('') }
+                          genericVariable { key('BEFORE'); value('$.before'); expressionType('JSONPath'); regexpFilter(''); defaultValue('') }
+                          genericVariable { key('HEAD_REPO'); value('$.head_repo'); expressionType('JSONPath'); regexpFilter(''); defaultValue('') }
                         }
                         token('')
                         tokenCredentialId('github-hook-token')
-                        regexpFilterText('$REPO $SENDER $REF $SHA $KIND')
-                        // change this: the GitOps repo, its IAM role id and the role id of the app repos
-                        regexpFilterExpression('^(your-org/gitops AROAEXAMPLE0000000001|(?!your-org/gitops )[A-Za-z0-9-]+/[A-Za-z0-9._-]+ AROAEXAMPLE0000000002) refs/(heads/[A-Za-z0-9._/-]+ [0-9a-f]{40} (test|deploy)?|tags/v[0-9]+\\.[0-9]+\\.[0-9]+ [0-9a-f]{40} (deploy)?)\\z')
-                        causeString('Request for $REPO $REF $KIND')
+                        regexpFilterText('$REPO $SENDER $REF $SHA $KIND $APP $REQUEST_ID $BEFORE $HEAD_REPO')
+                        regexpFilterExpression('^([A-Za-z0-9-]+/[A-Za-z0-9._-]+ github-webhook (refs/[A-Za-z0-9._/-]+ [0-9a-f]{40} push   [0-9a-f]{40} |refs/pull/[0-9]+/head [0-9a-f]{40} pull_request    [A-Za-z0-9-]+/[A-Za-z0-9._-]+)| approval-forwarder   (approved_deploy [a-z0-9-]+ (dev-)?|approved_terraform  |approved_release  |approved_image [a-z0-9-]+-image |approved_site [a-z0-9-]+-production )[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}  )\\z')
+                        causeString('Request for $REPO $REF $KIND $APP $REQUEST_ID')
                         printContributedVariables(false)
                         printPostContent(false)
                         silentResponse(true)
@@ -1726,132 +2265,73 @@ controller:
                   }
                 }
               }
-
-              pipelineJob('smoke') {
-                properties {
-                  buildDiscarder {
-                    strategy {
-                      logRotator {
-                        daysToKeepStr('')
-                        numToKeepStr('20')
-                        artifactDaysToKeepStr('')
-                        artifactNumToKeepStr('')
-                      }
-                    }
-                  }
-                  disableConcurrentBuilds()
-                }
-                definition {
-                  cps {
-                    script('''node('scan') {
-                stage('Tools') {
-                  container('trivy') {
-                    sh 'trivy --version'
-                  }
-                  container('tools') {
-                    sh 'cosign version'
-                  }
-                }
-                stage('GitHub App') {
-                  container('tools') {
-                    withCredentials([usernamePassword(credentialsId: 'github-app', usernameVariable: 'GITHUB_APP_ID', passwordVariable: 'GITHUB_TOKEN')]) {
-                      sh 'curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/installation/repositories | jq -r ".total_count, .repositories[].full_name"'
-                    }
-                  }
-                }
-                stage('OIDC token') {
-                  container('tools') {
-                    for (String credential : ['aws-infra', 'aws-config-read', 'aws-image-signing', 'aws-image-push', 'aws-image-pull', 'aws-dependency-fetch']) {
-                      withCredentials([file(credentialsId: credential, variable: 'AWS_WEB_IDENTITY_TOKEN_FILE')]) {
-                        def token = sh(returnStdout: true, script: 'P=$(cut -d. -f2 "$AWS_WEB_IDENTITY_TOKEN_FILE" | tr _- /+); while [ $(( $(printf %s "$P" | wc -c) % 4 )) -ne 0 ]; do P="$P="; done; printf %s "$P" | base64 -d | jq -c "{iss, aud, sub, build_number, lifetime: (.exp - .iat)}"').trim()
-                        echo credential + ' ' + token
-                        def claims = readJSON(text: token, returnPojo: true)
-                        def audienceOk = claims.aud == credential || claims.aud == [credential]
-                        // change this: the OIDC issuer address
-                        if (claims.iss != 'https://gitops-jenkins-oidc-123456789012.s3.eu-west-1.amazonaws.com/jenkins' || !audienceOk || claims.sub != 'smoke' || claims.build_number != currentBuild.number || claims.lifetime > 900) {
-                          error(credential + ' token has unexpected claims: ' + token)
-                        }
-                      }
-                    }
-                  }
-                }
-              }''')
-                    sandbox(true)
-                  }
-                }
-              }
-  initScripts:
-    "-oidc-signing-key": |
-      import com.cloudbees.plugins.credentials.SystemCredentialsProvider
-      import com.cloudbees.plugins.credentials.domains.Domain
-      import io.jenkins.plugins.oidc_provider.IdTokenFileCredentials
-      import java.security.KeyFactory
-      import java.security.MessageDigest
-      import java.security.interfaces.RSAPrivateCrtKey
-      import java.security.spec.PKCS8EncodedKeySpec
-      import java.util.logging.Logger
-      import jenkins.model.Jenkins
-
-      def titles = ['aws-infra': 'AWS Terraform', 'aws-config-read': 'AWS config read', 'aws-image-signing': 'AWS image signing', 'aws-image-push': 'AWS image push', 'aws-image-pull': 'AWS image pull', 'aws-dependency-fetch': 'AWS dependency fetch']
-      def keyFile = new File('/run/secrets/additional/jenkins-oidc-signing-key-private-key')
-      def log = Logger.getLogger('init-oidc-signing-key')
-      def store = SystemCredentialsProvider.getInstance().getStore()
-      def declared = [:]
-      titles.each { credentialId, title ->
-        def generated = store.getCredentials(Domain.global()).find { it instanceof IdTokenFileCredentials && it.id == credentialId }
-        if (generated == null) {
-          log.severe("${title}: credential ${credentialId} is missing after JCasC, builds fail until JCasC declares it")
-        } else {
-          declared[credentialId] = generated
-        }
-      }
-      def remove = { credentialId, reason ->
-        store.removeCredentials(Domain.global(), declared[credentialId])
-        log.severe("${titles[credentialId]}: removed ${credentialId}, ${reason}")
-      }
-
-      if (declared.isEmpty()) {
-        return
-      }
-      if (!keyFile.isFile()) {
-        declared.keySet().each { remove(it, "signing key file ${keyFile} is missing") }
-        return
-      }
-      def encoded
-      try {
-        encoded = keyFile.text.trim()
-        def privateKey = (RSAPrivateCrtKey) KeyFactory.getInstance('RSA').generatePrivate(new PKCS8EncodedKeySpec(Base64.decoder.decode(encoded)))
-        def modulus = privateKey.modulus.toByteArray()
-        def unsigned = modulus[0] == 0 ? Arrays.copyOfRange(modulus, 1, modulus.length) : modulus
-        def n = Base64.urlEncoder.withoutPadding().encodeToString(unsigned)
-        def fingerprint = MessageDigest.getInstance('SHA-256').digest(n.getBytes('US-ASCII')).encodeHex().toString()
-        log.info("read the signing key, sha256 of n is ${fingerprint}")
-      } catch (Exception failure) {
-        declared.keySet().each { remove(it, "the signing key did not restore: ${failure.class.name}") }
-        return
-      }
-      declared.each { credentialId, generated ->
-        try {
-          def xml = """<io.jenkins.plugins.oidc__provider.IdTokenFileCredentials>
-        <scope>GLOBAL</scope>
-        <id>${credentialId}</id>
-        <description>${generated.description}</description>
-        <privateKey>${encoded}</privateKey>
-        <issuer>${generated.issuer}</issuer>
-        <audience>${generated.audience}</audience>
-      </io.jenkins.plugins.oidc__provider.IdTokenFileCredentials>"""
-          store.updateCredentials(Domain.global(), generated, Jenkins.XSTREAM2.fromXML(xml))
-          log.info("${titles[credentialId]}: restored the signing key into ${credentialId}")
-        } catch (Exception failure) {
-          remove(credentialId, "the credential store did not take the restored key: ${failure.class.name}")
-        }
-      }
   sidecars:
     configAutoReload:
-      enabled: false
+      enabled: true
+      image:
+        tag: "2.14.1@sha256:092dbe0c335fba9af414a27630ca68f34df6185784fa847d9954187e69dbfdd7"
+      resources:
+        requests: { cpu: 50m, memory: 160Mi }
+        limits: { memory: 256Mi }
+      containerSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+        seccompProfile:
+          type: RuntimeDefault
+      env:
+        - { name: SCRIPT, value: /opt/config-reload/post_config_reload }
+      additionalVolumeMounts:
+        - { name: config-reload-script, mountPath: /opt/config-reload, readOnly: true }
+        - { name: reload-token, mountPath: /run/secrets/jenkins, readOnly: true }
   ingress:
     enabled: false
   testEnabled: false
+  runAsUser: 1000
+  fsGroup: 1000
+  customInitContainers:
+    - name: start-secrets
+      # change this: the tools image and its digest
+      image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      imagePullPolicy: IfNotPresent
+      command: ["/bin/sh", "-ec"]
+      args:
+        - |
+          install -m 0555 /usr/local/bin/post_config_reload /opt/config-reload/post_config_reload
+          exec /usr/local/bin/fetch_start_secrets
+      env:
+        # change this: the AWS region
+        - { name: AWS_REGION, value: eu-west-1 }
+        # change this: the role ARN from the Terraform output
+        - { name: START_SECRETS_ROLE_ARN, value: "arn:aws:iam::123456789012:role/gitops/gitops-eu-west-1-prod-jenkins-start-secrets-read" }
+        # change this: the OIDC issuer address
+        - { name: START_SECRETS_ISSUER, value: "https://gitops-jenkins-oidc-123456789012.s3.eu-west-1.amazonaws.com/jenkins" }
+        - { name: START_SECRETS_AUDIENCE, value: aws-start-secrets }
+        - { name: START_SECRETS_SUBJECT, value: "jenkins-controller:start-secrets" }
+        - { name: START_SECRETS_KEY_FILE, value: /run/start-secrets-key/private-key }
+        - { name: START_SECRETS_NAMES, value: "GITHUB_READ_APP_ID GITHUB_READ_APP_PRIVATE_KEY GITHUB_RELEASE_APP_PRIVATE_KEY GITHUB_RELEASE_APP_ID" }
+        - { name: START_SECRETS_DIR, value: /run/start-secrets }
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests: { cpu: 50m, memory: 128Mi }
+        limits: { memory: 128Mi }
+      volumeMounts:
+        - { name: start-secrets, mountPath: /run/start-secrets }
+        - { name: start-secrets-key, mountPath: /run/start-secrets-key, readOnly: true }
+        - { name: config-reload-script, mountPath: /opt/config-reload }
 
 persistence:
   enabled: true
@@ -1859,6 +2339,26 @@ persistence:
   size: 8Gi
   annotations:
     argocd.argoproj.io/sync-options: Prune=false
+  volumes:
+    - name: start-secrets
+      emptyDir: { medium: Memory, sizeLimit: 1Mi }
+    - name: start-secrets-key
+      secret:
+        secretName: jenkins-oidc-signing-key
+        defaultMode: 0440
+        items:
+          - { key: private-key, path: private-key }
+    - name: openbao-token
+      projected:
+        sources:
+          - serviceAccountToken: { audience: openbao, expirationSeconds: 600, path: token }
+    - name: config-reload-script
+      emptyDir: {}
+    - name: reload-token
+      emptyDir: { medium: Memory, sizeLimit: 1Mi }
+  mounts:
+    - { name: reload-token, mountPath: /run/reload }
+    - { name: start-secrets, mountPath: /run/start-secrets, readOnly: true }
 
 agent:
   enabled: false

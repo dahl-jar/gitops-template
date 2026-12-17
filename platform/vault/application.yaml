@@ -3,8 +3,13 @@ kind: Application
 metadata:
   name: vault
   namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: gitops
   annotations:
+    argocd.argoproj.io/sync-wave: "-1"
     argocd.argoproj.io/sync-options: Prune=false
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
 spec:
   project: default
   sources:
@@ -15,9 +20,11 @@ spec:
         releaseName: openbao
         valueFiles:
           - $values/platform/vault/values.yaml
+    # change this: SSH URL of the GitOps repo
     - repoURL: git@github.com:your-org/gitops.git
       targetRevision: prod
       ref: values
+    # change this: SSH URL of the GitOps repo
     - repoURL: git@github.com:your-org/gitops.git
       targetRevision: prod
       path: platform/vault/manifests
@@ -31,6 +38,10 @@ spec:
       jqPathExpressions:
         - .webhooks[]?.clientConfig.caBundle
   syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
     syncOptions:
+      - CreateNamespace=false
       - ServerSideApply=true
       - RespectIgnoreDifferences=true

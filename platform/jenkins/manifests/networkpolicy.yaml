@@ -77,9 +77,36 @@ spec:
               - 127.0.0.0/8
               - 169.254.0.0/16
               - 172.16.0.0/12
+              # change this: the Kubernetes node address
+              - 192.0.2.10/32
               - 192.168.0.0/16
       ports:
         - { protocol: TCP, port: 443 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-terraform-to-openbao
+  namespace: ci-builds
+  labels:
+    app.kubernetes.io/name: egress-terraform-to-openbao
+    app.kubernetes.io/component: network
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: terraform
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vault
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: openbao
+              component: server
+      ports:
+        - { protocol: TCP, port: 8200 }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -143,10 +170,10 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: ingress-hook-to-controller
+  name: ingress-job-starter-to-controller
   namespace: jenkins
   labels:
-    app.kubernetes.io/name: ingress-hook-to-controller
+    app.kubernetes.io/name: ingress-job-starter-to-controller
     app.kubernetes.io/component: network
 spec:
   podSelector:
@@ -157,7 +184,10 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: jenkins-hook
+              kubernetes.io/metadata.name: job-starter
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: job-starter
       ports:
         - { protocol: TCP, port: 8080 }
 ---
@@ -236,9 +266,36 @@ spec:
               - 127.0.0.0/8
               - 169.254.0.0/16
               - 172.16.0.0/12
+              # change this: the Kubernetes node address
+              - 192.0.2.10/32
               - 192.168.0.0/16
       ports:
         - { protocol: TCP, port: 443 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-controller-to-openbao
+  namespace: jenkins
+  labels:
+    app.kubernetes.io/name: egress-controller-to-openbao
+    app.kubernetes.io/component: network
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: jenkins-controller
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vault
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: openbao
+              component: server
+      ports:
+        - { protocol: TCP, port: 8200 }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -319,6 +376,8 @@ spec:
               - 127.0.0.0/8
               - 169.254.0.0/16
               - 172.16.0.0/12
+              # change this: the Kubernetes node address
+              - 192.0.2.10/32
               - 192.168.0.0/16
       ports:
         - { protocol: TCP, port: 443 }

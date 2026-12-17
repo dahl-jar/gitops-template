@@ -10,7 +10,7 @@ metadata:
 spec:
   description: Production environment of the example apps
   sourceRepos:
-    # change this: the GitOps repo
+    # change this: SSH URL of the GitOps repo
     - git@github.com:your-org/gitops.git
   destinations:
     - namespace: example
@@ -22,12 +22,9 @@ spec:
   namespaceResourceWhitelist:
     - { group: "", kind: ConfigMap }
     - { group: "", kind: Service }
-    - { group: "", kind: Secret }
     - { group: "", kind: ServiceAccount }
-    - { group: "", kind: PersistentVolumeClaim }
     - { group: apps, kind: Deployment }
     - { group: apps, kind: StatefulSet }
     - { group: networking.k8s.io, kind: Ingress }
     - { group: networking.k8s.io, kind: NetworkPolicy }
     - { group: policy, kind: PodDisruptionBudget }
-    - { group: bitnami.com, kind: SealedSecret }

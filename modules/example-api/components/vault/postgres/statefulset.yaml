@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: example
+spec:
+  template:
+    metadata:
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/agent-run-as-user: "999"
+        vault.hashicorp.com/agent-run-as-group: "999"
+        vault.hashicorp.com/agent-service-account-token-volume-name: openbao-token
+        vault.hashicorp.com/agent-inject-perms-postgres-db: "0400"
+        vault.hashicorp.com/agent-inject-perms-postgres-user: "0400"
+        vault.hashicorp.com/agent-inject-perms-postgres-password: "0400"
+        vault.hashicorp.com/error-on-missing-key-postgres-db: "true"
+        vault.hashicorp.com/error-on-missing-key-postgres-user: "true"
+        vault.hashicorp.com/error-on-missing-key-postgres-password: "true"
+        vault.hashicorp.com/agent-requests-cpu: 10m
+        vault.hashicorp.com/agent-requests-mem: 64Mi
+        vault.hashicorp.com/agent-limits-mem: 128Mi
+        vault.hashicorp.com/agent-limits-cpu: ""
+    spec:
+      containers:
+        - name: postgres
+          env:
+            - name: POSTGRES_DB_FILE
+              value: /vault/secrets/postgres-db
+            - name: POSTGRES_USER_FILE
+              value: /vault/secrets/postgres-user
+            - name: POSTGRES_PASSWORD_FILE
+              value: /vault/secrets/postgres-password
+      volumes:
+        - name: openbao-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: openbao
+                  expirationSeconds: 600
+                  path: token

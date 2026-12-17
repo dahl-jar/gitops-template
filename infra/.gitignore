@@ -1,6 +1,0 @@
-.terraform/
-.build/
-*.tfstate
-*.tfstate.*
-*.tfplan
-tfplan

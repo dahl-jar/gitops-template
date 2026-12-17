@@ -10,7 +10,6 @@ kubeconfig
 *.kubeconfig
 .kube/
 
-__pycache__/
 out/
 
 .terraform/

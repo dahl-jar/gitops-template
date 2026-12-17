@@ -5,12 +5,15 @@ metadata:
   namespace: argocd
   labels:
     app.kubernetes.io/part-of: gitops
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
   description: Dev environment of the example apps
   sourceRepos:
-    # change this: the GitOps repo
+    # change this: SSH URL of the GitOps repo
     - git@github.com:your-org/gitops.git
   destinations:
     - namespace: example-dev
@@ -19,12 +22,8 @@ spec:
   namespaceResourceWhitelist:
     - { group: "", kind: ConfigMap }
     - { group: "", kind: Service }
-    - { group: "", kind: Secret }
     - { group: "", kind: ServiceAccount }
-    - { group: "", kind: PersistentVolumeClaim }
     - { group: apps, kind: Deployment }
     - { group: apps, kind: StatefulSet }
     - { group: networking.k8s.io, kind: NetworkPolicy }
     - { group: networking.k8s.io, kind: Ingress }
-    - { group: policy, kind: PodDisruptionBudget }
-    - { group: bitnami.com, kind: SealedSecret }

@@ -8,9 +8,9 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  description: Jenkins, its build agents and the deploy hook listener
+  description: Jenkins, its build agents and job-starter
   sourceRepos:
-    # change this: the GitOps repo
+    # change this: SSH URL of the GitOps repo
     - git@github.com:your-org/gitops.git
     - https://charts.jenkins.io
   destinations:
@@ -20,7 +20,7 @@ spec:
       server: https://kubernetes.default.svc
     - namespace: ci-build
       server: https://kubernetes.default.svc
-    - namespace: jenkins-hook
+    - namespace: job-starter
       server: https://kubernetes.default.svc
     - namespace: ""
       server: https://kubernetes.default.svc
