@@ -1,0 +1,9 @@
+# change this: branches of the app repo that deploy to dev
+branches: [main]
+target: cluster
+# change this: image path with the AWS account id and region
+image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/example-api
+pin: deploy/example-api-dev/version-example-api.yaml
+versionFile: versions/example-api-dev/version-example-api.yaml
+overlay: deploy/example-api-dev
+config: dev

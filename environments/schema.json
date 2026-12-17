@@ -22,7 +22,7 @@
     "branch": { "type": "string", "pattern": "^[A-Za-z0-9._/-]+$" },
     "target": { "enum": ["cluster", "cloudflare-pages"] },
     "image": { "type": "string", "minLength": 1 },
-    "versions": { "type": "string", "pattern": "^versions/[a-z0-9-]+$" },
+    "pin": { "type": "string", "pattern": "^deploy/[a-z0-9-]+/version(-[a-z0-9-]+)?\\.yaml$" },
     "versionFile": { "type": "string", "pattern": "^versions/[a-z0-9-]+/[a-z0-9-]+\\.yaml$" },
     "overlay": { "type": "string", "pattern": "^deploy/[a-z0-9-]+$" },
     "config": { "type": "string", "pattern": "^[a-z]+$" },
@@ -50,7 +50,7 @@
     },
     "clusterRequires": {
       "if": { "properties": { "target": { "const": "cluster" } }, "required": ["target"] },
-      "then": { "required": ["image", "versions", "overlay"] }
+      "then": { "required": ["image", "pin", "overlay"] }
     },
     "dev": {
       "type": "object",
@@ -61,7 +61,7 @@
         "target": { "$ref": "#/$defs/target" },
         "image": { "$ref": "#/$defs/image" },
         "manifestImage": { "$ref": "#/$defs/image" },
-        "versions": { "$ref": "#/$defs/versions" },
+        "pin": { "$ref": "#/$defs/pin" },
         "versionFile": { "$ref": "#/$defs/versionFile" },
         "overlay": { "$ref": "#/$defs/overlay" },
         "config": { "$ref": "#/$defs/config" },
@@ -79,7 +79,7 @@
         "target": { "$ref": "#/$defs/target" },
         "image": { "$ref": "#/$defs/image" },
         "manifestImage": { "$ref": "#/$defs/image" },
-        "versions": { "$ref": "#/$defs/versions" },
+        "pin": { "$ref": "#/$defs/pin" },
         "versionFile": { "$ref": "#/$defs/versionFile" },
         "overlay": { "$ref": "#/$defs/overlay" },
         "config": { "$ref": "#/$defs/config" },
