@@ -141,3 +141,5 @@ kubectl apply -f environments/dev/argocd/application.yaml
 terraform -chdir=infra/aws/ci-requests output webhook_repositories
 terraform -chdir=infra/aws/ci-requests output -raw webhook_receiver_url
 ```
+
+After the first manual release, the Jenkins job `gitops-release` makes every later release with approval.
