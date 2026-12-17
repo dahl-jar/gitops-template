@@ -15,6 +15,8 @@
 #define KEY "request_id"
 #define HASH "content_hash"
 #define DEV_PREFIX "dev-"
+#define IMAGE_JOBS "IMAGE_JOBS"
+#define SITE_JOBS "SITE_JOBS"
 #define APP_CHARS "abcdefghijklmnopqrstuvwxyz0123456789-"
 enum {
   HEX_CHARS = 2,
@@ -181,8 +183,8 @@ static json_t *read_item(const char *variable, const char *id) {
                  : NULL;
 }
 
-static bool allowed_job(const char *job) {
-  const char *list = getenv("RERUN_JOBS");
+static bool allowed_job(const char *variable, const char *job) {
+  const char *list = getenv(variable);
   if (!list || !job || !*job) return false;
   size_t length = strlen(job);
   while (*list) {
@@ -212,11 +214,11 @@ static const char *deploy_app(const char *id, json_t *request, bool *dev) {
   *dev = equal(environment, "dev");
   return app;
 }
-static const char *rerun_job(const char *id, json_t *request) {
+static const char *rerun_job(const char *id, const char *kind, json_t *request) {
   const char *job = text(request, "job");
   if (!job) return missing(id, "request", "job");
-  if (allowed_job(job)) return job;
-  refuse(id, "request", "has job %s, expected a job in RERUN_JOBS", job);
+  if (allowed_job(equal(kind, "image") ? IMAGE_JOBS : SITE_JOBS, job)) return job;
+  refuse(id, "request", "has job %s, expected a job of kind %s", job, kind);
   return NULL;
 }
 static bool is_passthrough_kind(const char *kind) {
@@ -229,7 +231,7 @@ static const char *message_app(const char *id, const char *kind, json_t *request
   if (equal(kind, "deploy")) {
     app = deploy_app(id, request, &dev);
   } else if (equal(kind, "image") || equal(kind, "site")) {
-    app = rerun_job(id, request);
+    app = rerun_job(id, kind, request);
   } else if (!is_passthrough_kind(kind)) {
     refuse(id, "request", "has kind %s, expected one of deploy, terraform, "
            "library, image, site, release", kind);

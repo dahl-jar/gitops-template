@@ -17,7 +17,8 @@
 #define INVALID "invalid"
 #define PUSH "push"
 #define PR "pull_request"
-#define SHELL_EXPANSION '$'
+#define REF_PREFIX "refs/"
+#define REF_CHARS "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/-"
 enum limits {
   MAX_BODY_BYTES = 4194304,
   SECRET_LENGTH = 64,
@@ -233,6 +234,12 @@ static json_t *nonempty_string(json_t *object, const char *key) {
   const char *value = string(item);
   return value && *value ? item : NULL;
 }
+static bool valid_ref(const char *ref) {
+  size_t prefix = strlen(REF_PREFIX);
+  size_t length = ref ? strlen(ref) : 0;
+  return length > prefix && !strncmp(ref, REF_PREFIX, prefix) &&
+         strspn(ref, REF_CHARS) == length;
+}
 static json_t *build_push_message(json_t *payload, json_t *repository,
                                   const char *delivery) {
   if (json_is_true(json_object_get(payload, "deleted")))
@@ -243,14 +250,14 @@ static json_t *build_push_message(json_t *payload, json_t *repository,
   json_auto_t *before = field(payload, "before");
   if (!repo) return refuse(BAD_REQUEST, "payload has no repository.full_name", delivery);
   if (!ref) return refuse(BAD_REQUEST, "payload has no ref", delivery);
-  if (strchr(string(ref), SHELL_EXPANSION))
-    return refuse(BAD_REQUEST, "payload field ref contains $", delivery);
   if (!sha) return refuse(BAD_REQUEST, "payload has no after", delivery);
   if (!hex(string(sha), SHA_LENGTH))
     return refuse(BAD_REQUEST, "payload field after is not a 40-hex SHA", delivery);
   if (!before) return refuse(BAD_REQUEST, "payload has no before", delivery);
   if (!hex(string(before), SHA_LENGTH))
     return refuse(BAD_REQUEST, "payload field before is not a 40-hex SHA", delivery);
+  if (!valid_ref(string(ref)))
+    return refuse(BAD_REQUEST, "payload field ref is not refs/ followed by A-Za-z0-9._/-", delivery);
   json_auto_t *message = json_pack("{s:O,s:O,s:O,s:s,s:O}", "repo", repo, "ref",
                                    ref, "sha", sha, "kind", PUSH, "before", before);
   return queue(message, delivery, PUSH);

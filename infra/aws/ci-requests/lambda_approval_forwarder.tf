@@ -75,7 +75,8 @@ resource "aws_lambda_function" "approval_forwarder" {
       QUEUE_URL       = aws_sqs_queue.requests.url
       APPROVALS_TABLE = aws_dynamodb_table.approvals.name
       DECISIONS_TABLE = aws_dynamodb_table.decisions.name
-      RERUN_JOBS      = join(",", local.rerun_jobs)
+      IMAGE_JOBS      = join(",", module.images.jobs)
+      SITE_JOBS       = join(",", local.pages_jobs)
     }
   }
 
