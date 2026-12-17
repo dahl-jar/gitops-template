@@ -196,7 +196,7 @@ static bool valid_aws_args(const struct aws_request *a, const char *target) {
          !strpbrk(a->token, "\r\n");
 }
 
-static bool format_aws_headers(struct aws_request *a, const char *service,
+static bool format_aws_request(struct aws_request *a, const char *service,
                                const char *target) {
   if (asprintf(&a->url, "https://%s.%s.amazonaws.com/", service, a->region) <= 0) {
     a->url = NULL;
@@ -235,9 +235,9 @@ static void log_aws_error(const char *service, const char *target, long status,
                   strcmp(target, "AmazonSQS.SendMessage") &&
                   strcmp(target, "DynamoDB_20120810.GetItem"))) target = "invalid";
   int written = error == CURLE_OK
-      ? fprintf(stderr, "aws service=%s target=%s http=%ld type=%s\n",
+      ? fprintf(stderr, "aws call failed service=%s target=%s http=%ld type=%s\n",
                 service, target, status, type)
-      : fprintf(stderr, "aws service=%s target=%s curl=%d type=%s\n",
+      : fprintf(stderr, "aws call failed service=%s target=%s curl=%d type=%s\n",
                 service, target, (int)error, type);
   if (written < 0) clearerr(stderr);
 }
@@ -284,7 +284,7 @@ json_t *aws_call(const char *service, const char *target, json_t *payload) {
     c = curl_easy_init();
     if (!c) r.error = CURLE_FAILED_INIT;
     if (c) body = json_dumps(payload, JSON_COMPACT);
-    if (body && format_aws_headers(&a, service, target) &&
+    if (body && format_aws_request(&a, service, target) &&
         configure_aws_request(c, &a, &r, r.sensitive))
       status = request(c, a.url, a.headers, body, &r, true);
   }

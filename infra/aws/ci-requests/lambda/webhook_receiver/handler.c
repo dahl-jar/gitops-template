@@ -19,7 +19,14 @@
 #define PR "pull_request"
 #define REF_PREFIX "refs/"
 #define REF_CHARS "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/-"
+#define ALNUM_DASH "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
+#define NAME_CHARS ALNUM_DASH "._"
+#define MISSING_REPOSITORY "payload has no repository.full_name"
+#define NOT_REPOSITORY "payload field repository.full_name is not owner/name"
+#define MISSING_HEAD_REPOSITORY "payload has no pull_request.head.repo.full_name"
+#define NOT_HEAD_REPOSITORY "payload field pull_request.head.repo.full_name is not owner/name"
 enum limits {
+  MAX_MESSAGE_ID = 128,
   MAX_BODY_BYTES = 4194304,
   SECRET_LENGTH = 64,
   SHA_LENGTH = 40,
@@ -208,6 +215,10 @@ static bool listed(const char *ids, const char *id) {
   }
   return false;
 }
+static const char *message_id(const char *id) {
+  size_t length = strlen(id);
+  return length && length <= MAX_MESSAGE_ID && strspn(id, ALNUM_DASH) == length ? id : INVALID;
+}
 static json_t *queue(json_t *message, const char *delivery, const char *kind) {
   const char *url = getenv("QUEUE_URL");
   if (!url || !message) return NULL;
@@ -222,7 +233,7 @@ static json_t *queue(json_t *message, const char *delivery, const char *kind) {
   bool sent = id != NULL;
   if (sent) {
     if (fprintf(stderr, "webhook queued delivery=%s message=%s event=%s\n",
-                delivery, id, kind) < 0) {
+                delivery, message_id(id), kind) < 0) {
       clearerr(stderr);
     }
   }
@@ -233,6 +244,17 @@ static json_t *nonempty_string(json_t *object, const char *key) {
   json_t *item = json_object_get(object, key);
   const char *value = string(item);
   return value && *value ? item : NULL;
+}
+static bool valid_repository(const char *name) {
+  size_t owner = name ? strspn(name, ALNUM_DASH) : 0;
+  if (!owner || name[owner] != '/') return false;
+  const char *repo = name + owner + 1;
+  size_t length = strlen(repo);
+  return length && strspn(repo, NAME_CHARS) == length && strcmp(repo, ".") && strcmp(repo, "..");
+}
+static const char *repository_fault(json_t *repo, const char *missing, const char *invalid) {
+  if (!repo) return missing;
+  return valid_repository(string(repo)) ? NULL : invalid;
 }
 static bool valid_ref(const char *ref) {
   size_t prefix = strlen(REF_PREFIX);
@@ -248,7 +270,8 @@ static json_t *build_push_message(json_t *payload, json_t *repository,
   json_t *ref = nonempty_string(payload, "ref");
   json_auto_t *sha = field(payload, "after");
   json_auto_t *before = field(payload, "before");
-  if (!repo) return refuse(BAD_REQUEST, "payload has no repository.full_name", delivery);
+  const char *fault = repository_fault(repo, MISSING_REPOSITORY, NOT_REPOSITORY);
+  if (fault) return refuse(BAD_REQUEST, fault, delivery);
   if (!ref) return refuse(BAD_REQUEST, "payload has no ref", delivery);
   if (!sha) return refuse(BAD_REQUEST, "payload has no after", delivery);
   if (!hex(string(sha), SHA_LENGTH))
@@ -279,16 +302,17 @@ static json_t *build_pr_message(json_t *payload, json_t *repository,
   json_auto_t *ref = json_sprintf("refs/pull/%" JSON_INTEGER_FORMAT "/head",
                                   json_integer_value(number));
   json_auto_t *sha = field(head, "sha");
-  json_t *extra = nonempty_string(json_object_get(head, "repo"), "full_name");
-  if (!repo) return refuse(BAD_REQUEST, "payload has no repository.full_name", delivery);
-  if (!ref) return refuse(BAD_REQUEST, "payload has no ref", delivery);
+  json_t *head_repo = nonempty_string(json_object_get(head, "repo"), "full_name");
+  const char *fault = repository_fault(repo, MISSING_REPOSITORY, NOT_REPOSITORY);
+  if (fault) return refuse(BAD_REQUEST, fault, delivery);
+  if (!ref) return NULL;
   if (!sha) return refuse(BAD_REQUEST, "payload has no pull_request.head.sha", delivery);
   if (!hex(string(sha), SHA_LENGTH))
     return refuse(BAD_REQUEST, "payload field pull_request.head.sha is not a 40-hex SHA", delivery);
-  if (!extra)
-    return refuse(BAD_REQUEST, "payload has no pull_request.head.repo.full_name", delivery);
+  fault = repository_fault(head_repo, MISSING_HEAD_REPOSITORY, NOT_HEAD_REPOSITORY);
+  if (fault) return refuse(BAD_REQUEST, fault, delivery);
   json_auto_t *message = json_pack("{s:O,s:O,s:O,s:s,s:O}", "repo", repo, "ref",
-                                   ref, "sha", sha, "kind", PR, "head_repo", extra);
+                                   ref, "sha", sha, "kind", PR, "head_repo", head_repo);
   return queue(message, delivery, PR);
 }
 

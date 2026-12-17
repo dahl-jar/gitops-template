@@ -17,6 +17,9 @@
 #define DEV_PREFIX "dev-"
 #define IMAGE_JOBS "IMAGE_JOBS"
 #define SITE_JOBS "SITE_JOBS"
+#define LOWER_HEX "0123456789abcdef"
+#define UUID_V4_FORM "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx"
+#define UUID_V4_VARIANTS "89ab"
 #define APP_CHARS "abcdefghijklmnopqrstuvwxyz0123456789-"
 enum {
   HEX_CHARS = 2,
@@ -76,16 +79,12 @@ static char *encoded(json_t *object, size_t flags) {
   return output;
 }
 
-static const char *const ignored[] = {HASH, "status", "status_at",
-                                      "status_detail"};
-static inline size_t ignored_count(void) {
-  return sizeof ignored / sizeof ignored[0];
-}
-
 static bool content_hash(json_t *request, char output[HASH_SIZE]) {
+  static const char *const ignored[] = {HASH, "status", "status_at",
+                                        "status_detail"};
   json_auto_t *hashed = json_copy(request);
   if (!hashed) return false;
-  for (size_t i = 0; i < ignored_count(); i++) {
+  for (size_t i = 0; i < sizeof ignored / sizeof ignored[0]; i++) {
     if (json_object_get(hashed, ignored[i])) {
       if (json_object_del(hashed, ignored[i])) return false;
     }
@@ -267,11 +266,22 @@ static bool valid_hash(const char *id, json_t *request, json_t *decision) {
   return false;
 }
 
+static bool uuid_v4(const char *s) {
+  const char form[] = UUID_V4_FORM;
+  if (strlen(s) != strlen(form)) return false;
+  for (size_t i = 0; form[i]; i++) {
+    const char *allowed = form[i] == 'y' ? UUID_V4_VARIANTS : LOWER_HEX;
+    bool fixed = form[i] == '-' || form[i] == '4';
+    if (fixed ? s[i] != form[i] : !strchr(allowed, s[i])) return false;
+  }
+  return true;
+}
 static const char *record_request_id(json_t *record) {
   json_t *keys = json_object_get(json_object_get(record, "dynamodb"), "Keys");
   const char *id = text(json_object_get(keys, KEY), "S");
-  const char allowed[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-";
-  if (!id || !*id || strspn(id, allowed) != strlen(id)) {
+  size_t prefix = strlen(DEV_PREFIX);
+  const char *uuid = id && !strncmp(id, DEV_PREFIX, prefix) ? id + prefix : id;
+  if (!uuid || !uuid_v4(uuid)) {
     const char *event_id = text(record, "eventID");
     log_stderr("record %s has no request_id key", event_id ? event_id : "unknown");
     return NULL;
