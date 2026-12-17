@@ -1,17 +1,21 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: example-dev-cluster
+  name: storage
   namespace: argocd
   labels:
     app.kubernetes.io/part-of: gitops
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
 spec:
   project: default
   source:
     # change this: SSH URL of the GitOps repo
     repoURL: git@github.com:your-org/gitops.git
     targetRevision: prod
-    path: platform/example-dev-cluster
+    path: platform/storage
+    directory:
+      exclude: application.yaml
   destination:
     server: https://kubernetes.default.svc
   syncPolicy:

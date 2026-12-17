@@ -162,7 +162,7 @@ controller:
         unclassified:
           location:
             # change this: the Jenkins address
-            url: "https://jenkins.home.arpa/"
+            url: "https://jenkins.example.test/"
           audit-trail:
             logBuildCause: true
             loggers:
@@ -1215,6 +1215,18 @@ controller:
                         volumes:
                           - name: work
                             emptyDir: {}
+            - kubernetes:
+                name: "kubernetes-build"
+                serverUrl: "https://kubernetes.default"
+                skipTlsVerify: false
+                namespace: "ci-build"
+                jenkinsUrl: "http://jenkins.jenkins.svc.cluster.local:8080"
+                jenkinsTunnel: "jenkins-agent.jenkins.svc.cluster.local:50000"
+                containerCapStr: "1"
+                connectTimeout: 5
+                readTimeout: 15
+                waitForPodSec: 600
+                templates:
                   - name: "build"
                     label: "build"
                     namespace: "ci-build"
@@ -1324,6 +1336,115 @@ controller:
                           - name: buildkit-cache
                             persistentVolumeClaim:
                               claimName: buildkit-cache
+                  - name: "build-production"
+                    label: "build-production"
+                    namespace: "ci-build"
+                    nodeUsageMode: EXCLUSIVE
+                    serviceAccount: "jenkins-agent"
+                    instanceCap: 1
+                    idleMinutes: 0
+                    yamlMergeStrategy: "override"
+                    yaml: |
+                      apiVersion: v1
+                      kind: Pod
+                      metadata:
+                        labels:
+                          app.kubernetes.io/name: jenkins-agent
+                          app.kubernetes.io/component: build
+                          app.kubernetes.io/part-of: ci
+                      spec:
+                        automountServiceAccountToken: false
+                        nodeSelector:
+                          # change this: the label of the CI node
+                          node.example.com/role: ci
+                        tolerations:
+                          - key: ci
+                            operator: Equal
+                            value: "true"
+                            effect: NoSchedule
+                        securityContext:
+                          runAsNonRoot: true
+                          runAsUser: 1000
+                          runAsGroup: 1000
+                          fsGroup: 1000
+                          seccompProfile:
+                            type: RuntimeDefault
+                        containers:
+                          - name: jnlp
+                            image: docker.io/jenkins/inbound-agent:3395.v6e5377b_0fb_3c-2-jdk25@sha256:0b61bd4b1bb99d3bed0abf35e6e512405eb0de77d34acf5958c8fe345cb209fd
+                            imagePullPolicy: IfNotPresent
+                            securityContext:
+                              runAsNonRoot: true
+                              runAsUser: 1000
+                              runAsGroup: 1000
+                              allowPrivilegeEscalation: false
+                              capabilities:
+                                drop: ["ALL"]
+                              seccompProfile:
+                                type: RuntimeDefault
+                            resources:
+                              requests:
+                                cpu: 100m
+                                memory: 256Mi
+                              limits:
+                                memory: 256Mi
+                          - name: buildkit
+                            image: docker.io/moby/buildkit:v0.34.2-rootless@sha256:c8252268760e1baba80780d63d738ef9f260fb7c7c0973c78494cb9ddd99eda1
+                            imagePullPolicy: IfNotPresent
+                            command: ["cat"]
+                            tty: true
+                            env:
+                              - name: BUILDKITD_FLAGS
+                                value: --oci-worker-no-process-sandbox --oci-worker-gc-keepstorage=2000,0,8000
+                            securityContext:
+                              runAsNonRoot: true
+                              runAsUser: 1000
+                              runAsGroup: 1000
+                              seccompProfile:
+                                type: Unconfined
+                              appArmorProfile:
+                                type: Unconfined
+                            resources:
+                              requests:
+                                cpu: 1000m
+                                memory: 3Gi
+                              limits:
+                                memory: 3Gi
+                            volumeMounts:
+                              - name: work
+                                mountPath: /work
+                              - name: buildkit-cache
+                                mountPath: /home/user/.local/share/buildkit
+                          - name: tools
+                            # change this: the tools image and its digest
+                            image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/ci-tools:tools-v1@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                            imagePullPolicy: IfNotPresent
+                            command: ["cat"]
+                            tty: true
+                            securityContext:
+                              runAsNonRoot: true
+                              runAsUser: 1000
+                              runAsGroup: 1000
+                              allowPrivilegeEscalation: false
+                              capabilities:
+                                drop: ["ALL"]
+                              seccompProfile:
+                                type: RuntimeDefault
+                            resources:
+                              requests:
+                                cpu: 100m
+                                memory: 512Mi
+                              limits:
+                                memory: 512Mi
+                            volumeMounts:
+                              - name: work
+                                mountPath: /work
+                        volumes:
+                          - name: work
+                            emptyDir: {}
+                          - name: buildkit-cache
+                            persistentVolumeClaim:
+                              claimName: buildkit-production-cache
       aws-identity: |
         jenkins:
           globalNodeProperties:

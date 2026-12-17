@@ -9,7 +9,7 @@ spec:
   ingressClassName: traefik
   rules:
     # change this: the Argo CD host
-    - host: argocd.home.arpa
+    - host: argocd.example.test
       http:
         paths:
           - path: /

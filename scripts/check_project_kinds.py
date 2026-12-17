@@ -11,7 +11,11 @@ import yaml
 from check_storage_classes import identity
 
 REPO = Path(__file__).resolve().parent.parent
-MANIFEST_DIRS = ("apps", "platform/argocd")
+MANIFEST_PATTERNS = (
+    "deploy/*/application.yaml",
+    "platform/*/application.yaml",
+    "platform/*/appproject*.yaml",
+)
 RENDER_DIR = REPO / "out"
 RENDER_SEPARATOR = "__"
 PROJECT_KIND = "AppProject"
@@ -51,8 +55,8 @@ def documents(text: str) -> list[dict]:
 def repo_manifests(repo: Path) -> list[dict]:
     return [
         doc
-        for directory in MANIFEST_DIRS
-        for path in sorted((repo / directory).glob("*.yaml"))
+        for pattern in MANIFEST_PATTERNS
+        for path in sorted(repo.glob(pattern))
         for doc in documents(path.read_text())
     ]
 

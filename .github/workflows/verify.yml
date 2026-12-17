@@ -38,14 +38,23 @@ jobs:
       - name: Render every kustomization
         run: scripts/render-all.sh
 
+      - name: Render OpenBao
+        run: |
+          helm template openbao openbao --repo https://openbao.github.io/openbao-helm \
+            --version 0.30.8 --namespace vault --skip-tests \
+            -f platform/vault/values.yaml > out/openbao.yaml
+
+      - name: Check Argo CD Applications
+        run: uv run --with pyyaml python3 scripts/check_applications.py
+
       - name: Environment files match the schema
         run: uv run --with pyyaml --with jsonschema python3 scripts/check_environments.py environments/*.yaml
 
       - name: Environment files map to Jenkins jobs
         run: uv run --with pyyaml python3 scripts/app_jobs.py environments > /dev/null
 
-      - name: Project ci allows every kind its Applications render
-        run: uv run --with pyyaml python3 scripts/check_project_kinds.py ci
+      - name: AppProjects allow every kind their Applications render
+        run: uv run --with pyyaml python3 scripts/check_project_kinds.py ci example-dev example
 
       - name: Tunnel routes keep LAN hosts private
         run: uv run --with pyyaml python3 scripts/check_tunnel_routes.py
@@ -61,31 +70,6 @@ jobs:
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
             out/*.yaml
-
-  application-paths:
-    name: Applications point at existing paths
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
-
-      - name: Check every Application source path
-        run: |
-          set -euo pipefail
-          failed=0
-          while IFS= read -r file; do
-            if ! grep -q '^kind: Application$' "$file"; then
-              continue
-            fi
-            path="$(sed -n 's/^ *path: *//p' "$file" | head -1)"
-            name="$(sed -n 's/^  name: *//p' "$file" | head -1)"
-            if [ -z "$path" ] || [ ! -d "$path" ]; then
-              echo "FAILED  $name ($file) points at missing directory '$path'" >&2
-              failed=1
-            else
-              echo "ok      $name -> $path"
-            fi
-          done < <(find apps platform/argocd -name '*.yaml' | sort)
-          exit "$failed"
 
   image-digests:
     name: Pinned images exist in their registries
@@ -155,7 +139,7 @@ jobs:
       - name: Validate each stack
         run: |
           set -euo pipefail
-          for stack in infra/aws/account infra/aws/deploy-hook infra/aws/registry; do
+          for stack in infra/aws/account infra/aws/ci-requests infra/aws/registry; do
             terraform -chdir="$stack" init -backend=false -input=false
             terraform -chdir="$stack" validate
           done

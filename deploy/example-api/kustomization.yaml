@@ -2,11 +2,11 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
+- version.yaml
 - ../../modules/example-api/base
 
 components:
 - ../../modules/example-api/components/production
-- ../../versions/example-api
 
 configMapGenerator:
 - name: example-config
@@ -17,3 +17,30 @@ configMapGenerator:
     disableNameSuffixHash: true
     labels:
       app.kubernetes.io/part-of: example
+
+replacements:
+- source:
+    kind: Version
+    name: example-api
+    fieldPath: version
+  targets:
+  - select:
+      kind: Deployment
+      name: example-api
+    fieldPaths:
+    - metadata.annotations.[gitops.example.com/version]
+    options:
+      create: true
+- source:
+    kind: Version
+    name: example-api
+    fieldPath: digest
+  targets:
+  - select:
+      kind: Deployment
+      name: example-api
+    fieldPaths:
+    - spec.template.spec.containers.[name=example-api].image
+    options:
+      delimiter: "@"
+      index: 1

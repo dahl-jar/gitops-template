@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import cast
 
-import yaml
+from environment_registry import EnvironmentFileError, read_app
 
 DEV_PARAMETERS = ("BRANCH", "SHA", "VERSION")
 VERSION_PARAMETERS = ("VERSION",)
@@ -73,10 +73,14 @@ def jobs_for(config: dict[str, object]) -> list[AppJob]:
 
 
 def app_jobs(folder: Path) -> list[AppJob]:
+    files = {path.name for path in folder.glob(ENVIRONMENT_GLOB)}
+    dev_files = {path.name for path in (folder / "dev").glob(ENVIRONMENT_GLOB)}
+    if not files or files != dev_files:
+        raise AppJobsError("production and dev must define the same services")
     jobs = [
         job
         for path in folder.glob(ENVIRONMENT_GLOB)
-        for job in jobs_for(yaml.safe_load(path.read_text()))
+        for job in jobs_for(read_app(path))
     ]
     return sorted(jobs, key=lambda job: job.name)
 
@@ -87,7 +91,7 @@ def main(argv: list[str]) -> int:
         return EXIT_USAGE
     try:
         jobs = app_jobs(Path(argv[0]))
-    except AppJobsError as error:
+    except (AppJobsError, EnvironmentFileError) as error:
         logger.error("FAILED  %s", error)
         return EXIT_FAILED
     sys.stdout.write(json.dumps([asdict(job) for job in jobs]) + "\n")

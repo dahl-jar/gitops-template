@@ -10,7 +10,7 @@ from functools import cache
 from pathlib import Path
 from typing import cast
 
-import yaml
+from environment_registry import EnvironmentFileError, load, read_app
 from jsonschema import Draft202012Validator
 from service_config import CONFIG_FILE, KUSTOMIZATION_FILE
 
@@ -22,27 +22,11 @@ MAX_ECR_REPOSITORIES = 1
 logger = logging.getLogger("check_environments")
 
 
-class EnvironmentFileError(Exception):
-    pass
-
-
 @cache
 def schema_validator() -> Draft202012Validator:
     schema = json.loads(SCHEMA_PATH.read_text())
     Draft202012Validator.check_schema(schema)
     return Draft202012Validator(schema)
-
-
-def load(path: Path) -> dict[str, object]:
-    try:
-        config = yaml.safe_load(path.read_text())
-    except OSError as error:
-        raise EnvironmentFileError(f"cannot read file: {error.strerror}") from error
-    except yaml.YAMLError as error:
-        raise EnvironmentFileError(f"cannot parse YAML: {error}") from error
-    if not isinstance(config, dict):
-        raise EnvironmentFileError("top level must be a mapping")
-    return config
 
 
 def ecr_repositories(environments: dict[str, dict[str, object]]) -> list[str]:
@@ -56,9 +40,12 @@ def ecr_repositories(environments: dict[str, dict[str, object]]) -> list[str]:
 def file_errors(name: str, environment: dict[str, object], root: Path) -> list[str]:
     overlay = environment.get("overlay")
     required = [
-        ("versions", environment.get("versions"), KUSTOMIZATION_FILE),
         ("overlay", overlay, KUSTOMIZATION_FILE),
     ]
+    for field in ("pin", "versionFile"):
+        if field in environment:
+            path = Path(str(environment[field]))
+            required.append((field, str(path.parent), path.name))
     if "config" in environment:
         required.append(("config", overlay, CONFIG_FILE))
     return [
@@ -78,6 +65,17 @@ def validate(config: dict[str, object], root: Path) -> list[str]:
     environments = cast("dict[str, dict[str, object]]", config["environments"])
     for name, environment in environments.items():
         errors += file_errors(name, environment, root)
+        if "pin" in environment:
+            pin = Path(str(environment["pin"]))
+            if str(pin.parent) != environment.get("overlay"):
+                errors.append(f"{pin}: pin must be in the overlay")
+            if (root / pin).is_file():
+                document = load(root / pin)
+                metadata = document.get("metadata")
+                if not isinstance(metadata, dict) or metadata.get("name") != config["service"]:
+                    errors.append(f"{pin}: pin names the wrong service")
+                if not re.fullmatch(r"sha256:[0-9a-f]{64}", str(document.get("digest", ""))):
+                    errors.append(f"{pin}: invalid image digest")
     repositories = ecr_repositories(environments)
     if len(repositories) > MAX_ECR_REPOSITORIES:
         errors.append(
@@ -89,10 +87,10 @@ def validate(config: dict[str, object], root: Path) -> list[str]:
 
 def check_file(path: Path) -> tuple[dict[str, object] | None, list[str]]:
     try:
-        config = load(path)
+        config = read_app(path)
+        errors = validate(config, path.resolve().parent.parent)
     except EnvironmentFileError as error:
         return None, [str(error)]
-    errors = validate(config, path.resolve().parent.parent)
     if errors:
         return None, errors
     service = config["service"]

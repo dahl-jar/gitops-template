@@ -1,0 +1,8 @@
+apiVersion: gitops.example.com/v1
+kind: Version
+metadata:
+  name: example-api
+  annotations:
+    config.kubernetes.io/local-config: "true"
+version: "0.1.0"
+digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
