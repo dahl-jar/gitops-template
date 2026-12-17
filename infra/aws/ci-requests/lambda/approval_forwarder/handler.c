@@ -15,6 +15,7 @@
 #define KEY "request_id"
 #define HASH "content_hash"
 #define DEV_PREFIX "dev-"
+#define APP_CHARS "abcdefghijklmnopqrstuvwxyz0123456789-"
 enum {
   HEX_CHARS = 2,
   ASCII_DELETE = 127,
@@ -195,11 +196,19 @@ static bool allowed_job(const char *job) {
   return false;
 }
 
+static bool valid_app(const char *app) {
+  size_t length = strlen(app);
+  return length && strspn(app, APP_CHARS) == length;
+}
 static const char *deploy_app(const char *id, json_t *request, bool *dev) {
   const char *app = text(request, "app");
   const char *environment = text(request, "environment");
   if (!app || !environment)
     return missing(id, "request", app ? "environment" : "app");
+  if (!valid_app(app)) {
+    refuse(id, "request", "has app %s, expected lowercase letters, digits and -", app);
+    return NULL;
+  }
   *dev = equal(environment, "dev");
   return app;
 }

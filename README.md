@@ -15,7 +15,7 @@ After the first manual release, the Jenkins job `gitops-release` makes every lat
 
 Install Argo CD and the Sealed Secrets controller on k3s with `flannel-backend: wireguard-native` because OpenBao uses HTTP. Grant Argo CD read access to both branches of the repo.
 
-The tunnel script needs Mike Farah's `yq` v4. The signing script needs a C17 compiler and the Jansson and OpenSSL headers.
+The tunnel script needs Mike Farah's `yq` v4. The signing script needs a C17 compiler, `pkg-config` and the Jansson and OpenSSL headers.
 
 Supply the pipeline steps in `platform/jenkins/values.yaml` through a separate library, including `releaseProd()`, `decideDevDeploy()`, `applyTerraform.approved()`, `imageScans()` and `imageScans.refreshDb()`. The library reads each job's role from the `AWS_ROLE_*` variables in `platform/jenkins/values.yaml`. It must stop any pull request from a fork. Before each Terraform plan for `ci-requests`, the library must run `package_lambdas`.
 

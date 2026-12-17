@@ -7,6 +7,11 @@ if [ -z "${SEALED_CERT:-}" ]; then
   exit 2
 fi
 
+if ! command -v pkg-config >/dev/null 2>&1; then
+  echo "pkg-config is required" >&2
+  exit 2
+fi
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 SEAL_SCRIPT="$ROOT/platform/jenkins/manifests/seal-secrets.sh"
 JWKS_FILE="${JWKS_OUT:-$ROOT/infra/aws/account/oidc/jwks.json}"
