@@ -72,11 +72,12 @@ resource "aws_lambda_function" "approval_forwarder" {
 
   environment {
     variables = {
-      QUEUE_URL       = aws_sqs_queue.requests.url
-      APPROVALS_TABLE = aws_dynamodb_table.approvals.name
-      DECISIONS_TABLE = aws_dynamodb_table.decisions.name
-      IMAGE_JOBS      = join(",", module.images.jobs)
-      SITE_JOBS       = join(",", local.pages_jobs)
+      QUEUE_URL         = aws_sqs_queue.requests.url
+      APPROVALS_TABLE   = aws_dynamodb_table.approvals.name
+      DECISIONS_TABLE   = aws_dynamodb_table.decisions.name
+      IMAGE_JOBS        = join(",", module.images.jobs)
+      PASSTHROUGH_KINDS = "terraform,release"
+      SITE_JOBS         = join(",", local.pages_jobs)
     }
   }
 

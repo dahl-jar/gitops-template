@@ -15,8 +15,6 @@
 #define KEY "request_id"
 #define HASH "content_hash"
 #define DEV_PREFIX "dev-"
-#define IMAGE_JOBS "IMAGE_JOBS"
-#define SITE_JOBS "SITE_JOBS"
 #define LOWER_HEX "0123456789abcdef"
 #define UUID_V4_FORM "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx"
 #define UUID_V4_VARIANTS "89ab"
@@ -216,12 +214,12 @@ static const char *deploy_app(const char *id, json_t *request, bool *dev) {
 static const char *rerun_job(const char *id, const char *kind, json_t *request) {
   const char *job = text(request, "job");
   if (!job) return missing(id, "request", "job");
-  if (allowed_job(equal(kind, "image") ? IMAGE_JOBS : SITE_JOBS, job)) return job;
+  if (allowed_job(equal(kind, "image") ? "IMAGE_JOBS" : "SITE_JOBS", job)) return job;
   refuse(id, "request", "has job %s, expected a job of kind %s", job, kind);
   return NULL;
 }
 static bool is_passthrough_kind(const char *kind) {
-  return equal(kind, "terraform") || equal(kind, "library") || equal(kind, "release");
+  return allowed_job("PASSTHROUGH_KINDS", kind);
 }
 static const char *message_app(const char *id, const char *kind, json_t *request) {
   const char *app = "";
@@ -232,8 +230,8 @@ static const char *message_app(const char *id, const char *kind, json_t *request
   } else if (equal(kind, "image") || equal(kind, "site")) {
     app = rerun_job(id, kind, request);
   } else if (!is_passthrough_kind(kind)) {
-    refuse(id, "request", "has kind %s, expected one of deploy, terraform, "
-           "library, image, site, release", kind);
+    refuse(id, "request", "has kind %s, which is no kind this forwarder passes",
+           kind);
     return NULL;
   }
   if (!app) return NULL;
@@ -278,12 +276,15 @@ static bool uuid_v4(const char *s) {
 }
 static const char *record_request_id(json_t *record) {
   json_t *keys = json_object_get(json_object_get(record, "dynamodb"), "Keys");
-  const char *id = text(json_object_get(keys, KEY), "S");
+  json_t *key = json_object_get(keys, KEY);
+  const char *id = text(key, "S");
   size_t prefix = strlen(DEV_PREFIX);
   const char *uuid = id && !strncmp(id, DEV_PREFIX, prefix) ? id + prefix : id;
   if (!uuid || !uuid_v4(uuid)) {
     const char *event_id = text(record, "eventID");
-    log_stderr("record %s has no request_id key", event_id ? event_id : "unknown");
+    log_stderr(key ? "record %s has a request_id that is no UUID version 4"
+                   : "record %s has no request_id key",
+               event_id ? event_id : "unknown");
     return NULL;
   }
   log_stderr("approval received request_id=%s", id);

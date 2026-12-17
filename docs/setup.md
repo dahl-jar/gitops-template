@@ -28,7 +28,7 @@ The commands use the default `name_prefix` of `gitops`. If you change `name_pref
 
 ## 1. Marked values
 
-Set the marked values that exist before the first apply: the state bucket, region, CA certificate, node CIDRs and repo IDs. To list every marked value, run:
+Set the marked values that exist before the first apply: the state bucket, region, CA certificate, node CIDRs and repo IDs. To keep the files under `$P` private and list every marked value, run:
 
 ```bash
 umask 077
