@@ -162,7 +162,7 @@ controller:
         unclassified:
           location:
             # change this: the Jenkins address
-            url: "https://jenkins.home.arpa/"
+            url: "https://jenkins.example.test/"
           audit-trail:
             logBuildCause: true
             loggers:

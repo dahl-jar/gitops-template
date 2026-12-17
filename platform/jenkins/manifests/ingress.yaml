@@ -14,11 +14,11 @@ spec:
   tls:
     - hosts:
         # change this: the Jenkins host
-        - jenkins.home.arpa
+        - jenkins.example.test
       secretName: jenkins-tls
   rules:
     # change this: the Jenkins host
-    - host: jenkins.home.arpa
+    - host: jenkins.example.test
       http:
         paths:
           - path: /
