@@ -17,8 +17,17 @@
 #define INVALID "invalid"
 #define PUSH "push"
 #define PR "pull_request"
-#define SHELL_EXPANSION '$'
+#define REF_PREFIX "refs/"
+#define DOTS ".."
+#define REF_CHARS "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/-"
+#define ALNUM_DASH "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
+#define NAME_CHARS ALNUM_DASH "._"
+#define MISSING_REPOSITORY "payload has no repository.full_name"
+#define NOT_REPOSITORY "payload field repository.full_name is not owner/name"
+#define MISSING_HEAD_REPOSITORY "payload has no pull_request.head.repo.full_name"
+#define NOT_HEAD_REPOSITORY "payload field pull_request.head.repo.full_name is not owner/name"
 enum limits {
+  MAX_MESSAGE_ID = 128,
   MAX_BODY_BYTES = 4194304,
   SECRET_LENGTH = 64,
   SHA_LENGTH = 40,
@@ -52,9 +61,7 @@ struct cache {
 static struct cache secret = {0};
 static int64_t milliseconds(clockid_t clock) {
   struct timespec t = {0};
-  if (clock_gettime(clock, &t)) {
-    return -1;
-  }
+  if (clock_gettime(clock, &t)) return -1;
   return (int64_t)t.tv_sec * MS_PER_SECOND + t.tv_nsec / NS_PER_MS;
 }
 static bool equals(const char *a, const char *b) { return a && !strcmp(a, b); }
@@ -67,9 +74,7 @@ static const char *header(json_t *headers, const char *name) {
   const char *result = NULL;
   json_t *value = NULL;
   json_object_foreach(headers, key, value) {
-    if (!strcasecmp(key, name)) {
-      result = string(value);
-    }
+    if (!strcasecmp(key, name)) result = string(value);
   }
   return result;
 }
@@ -78,13 +83,9 @@ static bool hex(const char *s, size_t n) {
 }
 static const char *delivery_id(const char *s) {
   const char pattern[] = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx";
-  if (!s || strlen(s) != strlen(pattern)) {
-    return INVALID;
-  }
+  if (!s || strlen(s) != strlen(pattern)) return INVALID;
   for (size_t i = 0; pattern[i]; i++) {
-    if (pattern[i] == '-' ? s[i] != '-' : !strchr(HEX, s[i])) {
-      return INVALID;
-    }
+    if (pattern[i] == '-' ? s[i] != '-' : !strchr(HEX, s[i])) return INVALID;
   }
   return s;
 }
@@ -175,9 +176,7 @@ static int authenticate(const unsigned char *bytes, size_t len,
                         const char *signature) {
   int ready = ensure_fresh_secret(milliseconds(CLOCK_MONOTONIC));
   if (ready != OK) return ready;
-  if (matches(bytes, len, signature)) {
-    return OK;
-  }
+  if (matches(bytes, len, signature)) return OK;
   int64_t now = milliseconds(CLOCK_MONOTONIC);
   if (now < 0) return 0;
   enum read_status status = reread(now);
@@ -207,6 +206,10 @@ static bool listed(const char *ids, const char *id) {
   }
   return false;
 }
+static const char *message_id(const char *id) {
+  size_t length = strlen(id);
+  return length && length <= MAX_MESSAGE_ID && strspn(id, ALNUM_DASH) == length ? id : INVALID;
+}
 static json_t *queue(json_t *message, const char *delivery, const char *kind) {
   const char *url = getenv("QUEUE_URL");
   if (!url || !message) return NULL;
@@ -221,7 +224,7 @@ static json_t *queue(json_t *message, const char *delivery, const char *kind) {
   bool sent = id != NULL;
   if (sent) {
     if (fprintf(stderr, "webhook queued delivery=%s message=%s event=%s\n",
-                delivery, id, kind) < 0) {
+                delivery, message_id(id), kind) < 0) {
       clearerr(stderr);
     }
   }
@@ -233,6 +236,31 @@ static json_t *nonempty_string(json_t *object, const char *key) {
   const char *value = string(item);
   return value && *value ? item : NULL;
 }
+static bool valid_segment(const char *segment, size_t length) {
+  return length && (length > strlen(DOTS) || strncmp(segment, DOTS, length));
+}
+static bool valid_repository(const char *name) {
+  size_t owner = name ? strspn(name, ALNUM_DASH) : 0;
+  if (!owner || name[owner] != '/') return false;
+  const char *repo = name + owner + 1;
+  size_t length = strlen(repo);
+  return strspn(repo, NAME_CHARS) == length && valid_segment(repo, length);
+}
+static const char *repository_fault(json_t *repo, const char *missing, const char *invalid) {
+  if (!repo) return missing;
+  return valid_repository(string(repo)) ? NULL : invalid;
+}
+static bool valid_ref(const char *ref) {
+  size_t prefix = strlen(REF_PREFIX);
+  size_t length = ref ? strlen(ref) : 0;
+  if (length <= prefix || strncmp(ref, REF_PREFIX, prefix) || strspn(ref, REF_CHARS) != length)
+    return false;
+  for (const char *part = ref + prefix;; part += strcspn(part, "/") + 1) {
+    size_t size = strcspn(part, "/");
+    if (!valid_segment(part, size)) return false;
+    if (!part[size]) return true;
+  }
+}
 static json_t *build_push_message(json_t *payload, json_t *repository,
                                   const char *delivery) {
   if (json_is_true(json_object_get(payload, "deleted")))
@@ -241,16 +269,18 @@ static json_t *build_push_message(json_t *payload, json_t *repository,
   json_t *ref = nonempty_string(payload, "ref");
   json_auto_t *sha = field(payload, "after");
   json_auto_t *before = field(payload, "before");
-  if (!repo) return refuse(BAD_REQUEST, "payload has no repository.full_name", delivery);
+  const char *fault = repository_fault(repo, MISSING_REPOSITORY, NOT_REPOSITORY);
+  if (fault) return refuse(BAD_REQUEST, fault, delivery);
   if (!ref) return refuse(BAD_REQUEST, "payload has no ref", delivery);
-  if (strchr(string(ref), SHELL_EXPANSION))
-    return refuse(BAD_REQUEST, "payload field ref contains $", delivery);
   if (!sha) return refuse(BAD_REQUEST, "payload has no after", delivery);
   if (!hex(string(sha), SHA_LENGTH))
     return refuse(BAD_REQUEST, "payload field after is not a 40-hex SHA", delivery);
   if (!before) return refuse(BAD_REQUEST, "payload has no before", delivery);
   if (!hex(string(before), SHA_LENGTH))
     return refuse(BAD_REQUEST, "payload field before is not a 40-hex SHA", delivery);
+  if (!valid_ref(string(ref)))
+    return refuse(BAD_REQUEST, "payload field ref is not refs/ followed by "
+                               "segments of A-Za-z0-9._- that are not . or ..", delivery);
   json_auto_t *message = json_pack("{s:O,s:O,s:O,s:s,s:O}", "repo", repo, "ref",
                                    ref, "sha", sha, "kind", PUSH, "before", before);
   return queue(message, delivery, PUSH);
@@ -272,16 +302,17 @@ static json_t *build_pr_message(json_t *payload, json_t *repository,
   json_auto_t *ref = json_sprintf("refs/pull/%" JSON_INTEGER_FORMAT "/head",
                                   json_integer_value(number));
   json_auto_t *sha = field(head, "sha");
-  json_t *extra = nonempty_string(json_object_get(head, "repo"), "full_name");
-  if (!repo) return refuse(BAD_REQUEST, "payload has no repository.full_name", delivery);
-  if (!ref) return refuse(BAD_REQUEST, "payload has no ref", delivery);
+  json_t *head_repo = nonempty_string(json_object_get(head, "repo"), "full_name");
+  const char *fault = repository_fault(repo, MISSING_REPOSITORY, NOT_REPOSITORY);
+  if (fault) return refuse(BAD_REQUEST, fault, delivery);
+  if (!ref) return NULL;
   if (!sha) return refuse(BAD_REQUEST, "payload has no pull_request.head.sha", delivery);
   if (!hex(string(sha), SHA_LENGTH))
     return refuse(BAD_REQUEST, "payload field pull_request.head.sha is not a 40-hex SHA", delivery);
-  if (!extra)
-    return refuse(BAD_REQUEST, "payload has no pull_request.head.repo.full_name", delivery);
+  fault = repository_fault(head_repo, MISSING_HEAD_REPOSITORY, NOT_HEAD_REPOSITORY);
+  if (fault) return refuse(BAD_REQUEST, fault, delivery);
   json_auto_t *message = json_pack("{s:O,s:O,s:O,s:s,s:O}", "repo", repo, "ref",
-                                   ref, "sha", sha, "kind", PR, "head_repo", extra);
+                                   ref, "sha", sha, "kind", PR, "head_repo", head_repo);
   return queue(message, delivery, PR);
 }
 
