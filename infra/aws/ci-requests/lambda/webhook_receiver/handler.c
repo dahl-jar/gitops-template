@@ -279,7 +279,8 @@ static json_t *build_push_message(json_t *payload, json_t *repository,
   if (!hex(string(before), SHA_LENGTH))
     return refuse(BAD_REQUEST, "payload field before is not a 40-hex SHA", delivery);
   if (!valid_ref(string(ref)))
-    return refuse(BAD_REQUEST, "payload field ref is not refs/ followed by A-Za-z0-9._/-", delivery);
+    return refuse(BAD_REQUEST, "payload field ref is not refs/ followed by "
+                               "segments of A-Za-z0-9._- that are not . or ..", delivery);
   json_auto_t *message = json_pack("{s:O,s:O,s:O,s:s,s:O}", "repo", repo, "ref",
                                    ref, "sha", sha, "kind", PUSH, "before", before);
   return queue(message, delivery, PUSH);
