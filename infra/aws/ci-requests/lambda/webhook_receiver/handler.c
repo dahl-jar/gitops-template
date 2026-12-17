@@ -18,6 +18,7 @@
 #define PUSH "push"
 #define PR "pull_request"
 #define REF_PREFIX "refs/"
+#define DOTS ".."
 #define REF_CHARS "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/-"
 #define ALNUM_DASH "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
 #define NAME_CHARS ALNUM_DASH "._"
@@ -60,9 +61,7 @@ struct cache {
 static struct cache secret = {0};
 static int64_t milliseconds(clockid_t clock) {
   struct timespec t = {0};
-  if (clock_gettime(clock, &t)) {
-    return -1;
-  }
+  if (clock_gettime(clock, &t)) return -1;
   return (int64_t)t.tv_sec * MS_PER_SECOND + t.tv_nsec / NS_PER_MS;
 }
 static bool equals(const char *a, const char *b) { return a && !strcmp(a, b); }
@@ -75,9 +74,7 @@ static const char *header(json_t *headers, const char *name) {
   const char *result = NULL;
   json_t *value = NULL;
   json_object_foreach(headers, key, value) {
-    if (!strcasecmp(key, name)) {
-      result = string(value);
-    }
+    if (!strcasecmp(key, name)) result = string(value);
   }
   return result;
 }
@@ -86,13 +83,9 @@ static bool hex(const char *s, size_t n) {
 }
 static const char *delivery_id(const char *s) {
   const char pattern[] = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx";
-  if (!s || strlen(s) != strlen(pattern)) {
-    return INVALID;
-  }
+  if (!s || strlen(s) != strlen(pattern)) return INVALID;
   for (size_t i = 0; pattern[i]; i++) {
-    if (pattern[i] == '-' ? s[i] != '-' : !strchr(HEX, s[i])) {
-      return INVALID;
-    }
+    if (pattern[i] == '-' ? s[i] != '-' : !strchr(HEX, s[i])) return INVALID;
   }
   return s;
 }
@@ -183,9 +176,7 @@ static int authenticate(const unsigned char *bytes, size_t len,
                         const char *signature) {
   int ready = ensure_fresh_secret(milliseconds(CLOCK_MONOTONIC));
   if (ready != OK) return ready;
-  if (matches(bytes, len, signature)) {
-    return OK;
-  }
+  if (matches(bytes, len, signature)) return OK;
   int64_t now = milliseconds(CLOCK_MONOTONIC);
   if (now < 0) return 0;
   enum read_status status = reread(now);
@@ -245,12 +236,15 @@ static json_t *nonempty_string(json_t *object, const char *key) {
   const char *value = string(item);
   return value && *value ? item : NULL;
 }
+static bool valid_segment(const char *segment, size_t length) {
+  return length && (length > strlen(DOTS) || strncmp(segment, DOTS, length));
+}
 static bool valid_repository(const char *name) {
   size_t owner = name ? strspn(name, ALNUM_DASH) : 0;
   if (!owner || name[owner] != '/') return false;
   const char *repo = name + owner + 1;
   size_t length = strlen(repo);
-  return length && strspn(repo, NAME_CHARS) == length && strcmp(repo, ".") && strcmp(repo, "..");
+  return strspn(repo, NAME_CHARS) == length && valid_segment(repo, length);
 }
 static const char *repository_fault(json_t *repo, const char *missing, const char *invalid) {
   if (!repo) return missing;
@@ -259,8 +253,13 @@ static const char *repository_fault(json_t *repo, const char *missing, const cha
 static bool valid_ref(const char *ref) {
   size_t prefix = strlen(REF_PREFIX);
   size_t length = ref ? strlen(ref) : 0;
-  return length > prefix && !strncmp(ref, REF_PREFIX, prefix) &&
-         strspn(ref, REF_CHARS) == length;
+  if (length <= prefix || strncmp(ref, REF_PREFIX, prefix) || strspn(ref, REF_CHARS) != length)
+    return false;
+  for (const char *part = ref + prefix;; part += strcspn(part, "/") + 1) {
+    size_t size = strcspn(part, "/");
+    if (!valid_segment(part, size)) return false;
+    if (!part[size]) return true;
+  }
 }
 static json_t *build_push_message(json_t *payload, json_t *repository,
                                   const char *delivery) {

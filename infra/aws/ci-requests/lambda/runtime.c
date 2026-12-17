@@ -189,11 +189,14 @@ static bool valid_region(const char *region) {
   return region && *region && strspn(region, ALNUM) == strlen(region);
 }
 
+static bool header_value(const char *value) {
+  return value && *value && !strpbrk(value, "\r\n");
+}
+
 static bool valid_aws_args(const struct aws_request *a, const char *target) {
   if (!target || strpbrk(target, "\r\n")) return false;
-  return valid_region(a->region) &&
-         a->key && *a->key && a->secret && *a->secret && a->token && *a->token &&
-         !strpbrk(a->token, "\r\n");
+  return valid_region(a->region) && header_value(a->key) &&
+         a->secret && *a->secret && header_value(a->token);
 }
 
 static bool format_aws_request(struct aws_request *a, const char *service,

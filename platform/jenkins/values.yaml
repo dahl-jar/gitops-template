@@ -2235,7 +2235,7 @@ controller:
                         token('')
                         tokenCredentialId('github-hook-token')
                         regexpFilterText('$REPO $SENDER $REF $SHA $KIND $APP $REQUEST_ID $BEFORE $HEAD_REPO')
-                        regexpFilterExpression('^([A-Za-z0-9-]+/[A-Za-z0-9._-]+ github-webhook (refs/[A-Za-z0-9._/-]+ [0-9a-f]{40} push   [0-9a-f]{40} |refs/pull/[0-9]+/head [0-9a-f]{40} pull_request    [A-Za-z0-9-]+/[A-Za-z0-9._-]+)| approval-forwarder   (approved_deploy [a-z0-9-]+ (dev-)?|approved_terraform  |approved_release  |approved_image [a-z0-9-]+-image |approved_site [a-z0-9-]+-production )[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}  )\\z')
+                        regexpFilterExpression('^([A-Za-z0-9-]+/[A-Za-z0-9._-]+ github-webhook (refs(/(?!\\.{1,2}(/| ))[A-Za-z0-9._-]+)+ [0-9a-f]{40} push   [0-9a-f]{40} |refs/pull/[0-9]+/head [0-9a-f]{40} pull_request    [A-Za-z0-9-]+/[A-Za-z0-9._-]+)| approval-forwarder   (approved_deploy [a-z0-9-]+ (dev-)?|approved_terraform  |approved_release  |approved_image [a-z0-9-]+-image |approved_site [a-z0-9-]+-production )[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}  )\\z')
                         causeString('Request for $REPO $REF $KIND $APP $REQUEST_ID')
                         printContributedVariables(false)
                         printPostContent(false)
