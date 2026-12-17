@@ -1,0 +1,14 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: example-api
+  namespace: example
+spec:
+  template:
+    metadata:
+      annotations:
+        vault.hashicorp.com/role: example-dev-app
+        vault.hashicorp.com/agent-inject-secret-db-app-password: secret/data/example/dev/DB_APP_PASSWORD
+        vault.hashicorp.com/agent-inject-template-db-app-password: '{{- with secret "secret/data/example/dev/DB_APP_PASSWORD" }}{{ .Data.data.value }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-db-password: secret/data/example/dev/DB_PASSWORD
+        vault.hashicorp.com/agent-inject-template-db-password: '{{- with secret "secret/data/example/dev/DB_PASSWORD" }}{{ .Data.data.value }}{{ end }}'

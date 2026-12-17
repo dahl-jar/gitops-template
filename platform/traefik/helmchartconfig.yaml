@@ -11,9 +11,12 @@ spec:
         format: json
         fields:
           headers:
-            defaultMode: keep
+            defaultMode: drop
             names:
-              Authorization: drop
-              Cookie: drop
               X-Forwarded-For: keep
               User-Agent: keep
+    ports:
+      web:
+        asDefault: true
+      websecure:
+        asDefault: true

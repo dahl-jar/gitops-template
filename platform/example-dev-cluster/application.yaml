@@ -6,6 +6,7 @@ metadata:
   labels:
     app.kubernetes.io/part-of: gitops
   annotations:
+    argocd.argoproj.io/sync-wave: "-2"
     argocd.argoproj.io/sync-options: Prune=false
 spec:
   project: default

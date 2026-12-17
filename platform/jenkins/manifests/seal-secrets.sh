@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VALUES_DIR="${1:?usage: seal-secrets.sh <values-dir> [secret ...]}"
+if [ -z "${SEALED_CERT:-}" ] || [ -z "${1:-}" ]; then
+  echo "usage: SEALED_CERT=<certificate-path> seal-secrets.sh <values-dir> [secret ...]" >&2
+  exit 2
+fi
+VALUES_DIR="$1"
 shift
-CERT="${SEALED_CERT:-/tmp/sealed-cert.pem}"
+CERT="$SEALED_CERT"
 OUT_DIR="${SEALED_OUT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/sealedsecrets}"
 NAMESPACE=jenkins
-SECRETS="jenkins-admin jenkins-github-app jenkins-gitops-deploy jenkins-cloudflare-pages jenkins-chat-webhook jenkins-github-hook-token jenkins-oidc-signing-key jenkins-tls"
-
-trap 'rm -f "${PARTIAL:-}"' EXIT
+SECRETS="jenkins-admin jenkins-oidc-signing-key jenkins-tls"
 
 if [ ! -f "$CERT" ]; then
   echo "missing sealing certificate: $CERT" >&2
@@ -34,19 +36,14 @@ write_sealed() {
 
 seal_generic() {
   local secret="$1" key path
-  local line_keys=() file_keys=() args=()
-  read -r -a line_keys <<< "$2"
-  read -r -a file_keys <<< "$3"
-  for key in ${line_keys[@]+"${line_keys[@]}"}; do
+  local keys=() args=()
+  read -r -a keys <<< "$2"
+  for key in ${keys[@]+"${keys[@]}"}; do
     path="$(value_file "$secret" "$key")"
     if [ "$(tail -c 1 "$path" | wc -l)" -ne 0 ]; then
       echo "value file ends in a newline: $path" >&2
       exit 1
     fi
-    args+=("--from-file=$key=$path")
-  done
-  for key in ${file_keys[@]+"${file_keys[@]}"}; do
-    path="$(value_file "$secret" "$key")"
     args+=("--from-file=$key=$path")
   done
   kubectl create secret generic "$secret" -n "$NAMESPACE" ${args[@]+"${args[@]}"} --dry-run=client -o yaml \
@@ -63,13 +60,8 @@ seal_tls() {
 
 seal_one() {
   case "$1" in
-    jenkins-admin) seal_generic "$1" "jenkins-admin-user jenkins-admin-password" "" ;;
-    jenkins-github-app) seal_generic "$1" "app-id" "private-key" ;;
-    jenkins-gitops-deploy) seal_generic "$1" "" "private-key" ;;
-    jenkins-cloudflare-pages) seal_generic "$1" "api-token account-id" "" ;;
-    jenkins-chat-webhook) seal_generic "$1" "url" "" ;;
-    jenkins-github-hook-token) seal_generic "$1" "token" "" ;;
-    jenkins-oidc-signing-key) seal_generic "$1" "private-key" "" ;;
+    jenkins-admin) seal_generic "$1" "jenkins-admin-user jenkins-admin-password" ;;
+    jenkins-oidc-signing-key) seal_generic "$1" "private-key" ;;
     jenkins-tls) seal_tls "$1" ;;
     *) echo "unknown secret: $1" >&2; exit 1 ;;
   esac

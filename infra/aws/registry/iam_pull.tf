@@ -23,9 +23,9 @@ resource "aws_iam_role" "node_pull" {
   })
 }
 
-resource "aws_iam_role_policy" "node_pull" {
-  name = "pull"
-  role = aws_iam_role.node_pull.name
+resource "aws_iam_policy" "node_pull" {
+  name = aws_iam_role.node_pull.name
+  path = local.role_path
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -46,6 +46,11 @@ resource "aws_iam_role_policy" "node_pull" {
   })
 }
 
+resource "aws_iam_role_policy_attachment" "node_pull" {
+  role       = aws_iam_role.node_pull.name
+  policy_arn = aws_iam_policy.node_pull.arn
+}
+
 resource "aws_rolesanywhere_profile" "node_pull" {
   name             = "${var.name_prefix}-node-pull"
   role_arns        = [aws_iam_role.node_pull.arn]
@@ -53,37 +58,24 @@ resource "aws_rolesanywhere_profile" "node_pull" {
   enabled          = true
 }
 
-resource "aws_iam_role" "verify" {
-  name = "${var.name_prefix}-verify"
+resource "aws_iam_role" "jenkins_pull" {
+  name = "${var.name_prefix}-jenkins-pull"
   path = local.role_path
 
   assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      merge(local.github_trust, {
-        Sid = "GithubVerify"
-        Condition = {
-          StringEquals = local.github_audience_condition
-          StringLike   = { "${local.github_oidc_host}:sub" = ["repo:${var.gitops_repo}:*"] }
-        }
-      }),
-    ]
+    Version   = "2012-10-17"
+    Statement = [local.jenkins_trust.pull]
   })
 }
 
-resource "aws_iam_role_policy" "verify" {
-  name = "describe"
-  role = aws_iam_role.verify.name
+resource "aws_iam_policy" "jenkins_pull" {
+  name = aws_iam_role.jenkins_pull.name
+  path = local.role_path
 
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid      = "DescribeImages"
-        Effect   = "Allow"
-        Action   = "ecr:DescribeImages"
-        Resource = values(local.repository_arns)
-      },
-    ]
-  })
+  policy = aws_iam_policy.node_pull.policy
+}
+
+resource "aws_iam_role_policy_attachment" "jenkins_pull" {
+  role       = aws_iam_role.jenkins_pull.name
+  policy_arn = aws_iam_policy.jenkins_pull.arn
 }

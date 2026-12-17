@@ -1,44 +1,62 @@
 locals {
   repository_arns = {
-    for name in local.repositories : name => "arn:aws:ecr:${var.region}:${data.aws_caller_identity.current.account_id}:repository/${name}"
+    for name, repo in aws_ecr_repository.image : name => repo.arn
   }
 
+  fixed_lifecycle_rules = [
+    {
+      rulePriority = 1
+      description  = "Keep release images"
+      selection = {
+        tagStatus     = "tagged"
+        tagPrefixList = ["v"]
+        countType     = "imageCountMoreThan"
+        countNumber   = var.release_images_kept
+      }
+      action = { type = "expire" }
+    },
+    {
+      rulePriority = 2
+      description  = "Keep the newest main images"
+      selection = {
+        tagStatus      = "tagged"
+        tagPatternList = ["*.*.*-*"]
+        countType      = "imageCountMoreThan"
+        countNumber    = var.main_images_kept
+      }
+      action = { type = "expire" }
+    },
+    {
+      rulePriority = 3
+      description  = "Expire untagged images"
+      selection = {
+        tagStatus   = "untagged"
+        countType   = "sinceImagePushed"
+        countUnit   = "days"
+        countNumber = var.untagged_expiry_days
+      }
+      action = { type = "expire" }
+    },
+  ]
+
+  tag_kind_prefixes = concat(["sha-"], [for name in sort(keys(module.images.images)) : "${name}-v"])
+
+  tag_kind_lifecycle_rules = [
+    for index, prefix in local.tag_kind_prefixes : {
+      rulePriority = length(local.fixed_lifecycle_rules) + index + 1
+      description  = "Keep the newest ${prefix} images"
+      selection = {
+        tagStatus     = "tagged"
+        tagPrefixList = [prefix]
+        countType     = "imageCountMoreThan"
+        countNumber   = var.tag_kind_images_kept
+      }
+      action = { type = "expire" }
+    }
+  ]
+
   lifecycle_policy = {
-    rules = [
-      {
-        rulePriority = 1
-        description  = "Keep release images"
-        selection = {
-          tagStatus     = "tagged"
-          tagPrefixList = ["v"]
-          countType     = "imageCountMoreThan"
-          countNumber   = var.release_images_kept
-        }
-        action = { type = "expire" }
-      },
-      {
-        rulePriority = 2
-        description  = "Keep the newest main images"
-        selection = {
-          tagStatus      = "tagged"
-          tagPatternList = ["*.*.*-*"]
-          countType      = "imageCountMoreThan"
-          countNumber    = var.main_images_kept
-        }
-        action = { type = "expire" }
-      },
-      {
-        rulePriority = 3
-        description  = "Expire untagged images"
-        selection = {
-          tagStatus   = "untagged"
-          countType   = "sinceImagePushed"
-          countUnit   = "days"
-          countNumber = var.untagged_expiry_days
-        }
-        action = { type = "expire" }
-      },
-    ]
+    rules = concat(local.fixed_lifecycle_rules, local.tag_kind_lifecycle_rules)
   }
 }
 

@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: example-api
+  namespace: example
+spec:
+  template:
+    metadata:
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/agent-run-as-user: "10001"
+        vault.hashicorp.com/agent-run-as-group: "10001"
+        vault.hashicorp.com/agent-service-account-token-volume-name: openbao-token
+        vault.hashicorp.com/agent-inject-perms-db-app-password: "0400"
+        vault.hashicorp.com/agent-inject-perms-db-password: "0400"
+        vault.hashicorp.com/error-on-missing-key-db-app-password: "true"
+        vault.hashicorp.com/error-on-missing-key-db-password: "true"
+        vault.hashicorp.com/agent-requests-cpu: 10m
+        vault.hashicorp.com/agent-requests-mem: 64Mi
+        vault.hashicorp.com/agent-limits-mem: 128Mi
+        vault.hashicorp.com/agent-limits-cpu: ""
+    spec:
+      containers:
+        - name: example-api
+          command:
+            - /bin/sh
+            - -c
+            - |
+              DB_APP_PASSWORD=
+              IFS= read -r DB_APP_PASSWORD < /vault/secrets/db-app-password || :
+              [ -n "$DB_APP_PASSWORD" ] || { echo 'empty secret: DB_APP_PASSWORD' >&2; exit 1; }
+              DB_PASSWORD=
+              IFS= read -r DB_PASSWORD < /vault/secrets/db-password || :
+              [ -n "$DB_PASSWORD" ] || { echo 'empty secret: DB_PASSWORD' >&2; exit 1; }
+              export DB_APP_PASSWORD DB_PASSWORD
+              exec java -jar /app/app.jar
+      volumes:
+        - name: openbao-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: openbao
+                  expirationSeconds: 600
+                  path: token

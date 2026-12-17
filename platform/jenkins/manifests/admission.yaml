@@ -1,11 +1,11 @@
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
-  name: ci-builds-guard
+  name: ci-build-guard
   annotations:
     argocd.argoproj.io/sync-wave: "-2"
   labels:
-    app.kubernetes.io/name: ci-builds-guard
+    app.kubernetes.io/name: ci-build-guard
     app.kubernetes.io/component: agents
 spec:
   failurePolicy: Fail
@@ -47,14 +47,14 @@ spec:
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
 metadata:
-  name: ci-builds-guard
+  name: ci-build-guard
   annotations:
     argocd.argoproj.io/sync-wave: "-2"
   labels:
-    app.kubernetes.io/name: ci-builds-guard
+    app.kubernetes.io/name: ci-build-guard
     app.kubernetes.io/component: agents
 spec:
-  policyName: ci-builds-guard
+  policyName: ci-build-guard
   validationActions: [Deny]
   matchResources:
     namespaceSelector:

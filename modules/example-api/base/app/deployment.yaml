@@ -22,6 +22,7 @@ spec:
         app.kubernetes.io/name: example-api
         app.kubernetes.io/part-of: example
     spec:
+      serviceAccountName: app
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 40
       securityContext:
@@ -33,8 +34,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: example-api
-          # change this: image path with the AWS account id and region
-          image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/example-api
+          # change this: image name matched by the deployment overlays
+          image: ghcr.io/your-org/example-api
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -51,8 +52,9 @@ spec:
           envFrom:
             - configMapRef:
                 name: example-config
-            - secretRef:
-                name: example-app
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError"
           # change this: memory the app needs
           resources:
             requests:
@@ -62,19 +64,21 @@ spec:
               memory: 2Gi
           startupProbe:
             httpGet:
-              # change this: health path of the app
-              path: /healthz
+              # change this: match your application probe endpoint
+              path: /startupz
               port: http
             failureThreshold: 30
             periodSeconds: 5
           readinessProbe:
             httpGet:
-              path: /healthz
+              # change this: match your application probe endpoint
+              path: /readyz
               port: http
             periodSeconds: 10
           livenessProbe:
             httpGet:
-              path: /healthz
+              # change this: match your application probe endpoint
+              path: /livez
               port: http
             periodSeconds: 20
             failureThreshold: 5

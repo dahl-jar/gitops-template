@@ -1,0 +1,16 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: example
+spec:
+  template:
+    metadata:
+      annotations:
+        vault.hashicorp.com/role: example-production-postgres
+        vault.hashicorp.com/agent-inject-secret-postgres-db: secret/data/example/production/POSTGRES_DB
+        vault.hashicorp.com/agent-inject-template-postgres-db: '{{- with secret "secret/data/example/production/POSTGRES_DB" }}{{ .Data.data.value }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-postgres-user: secret/data/example/production/POSTGRES_USER
+        vault.hashicorp.com/agent-inject-template-postgres-user: '{{- with secret "secret/data/example/production/POSTGRES_USER" }}{{ .Data.data.value }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-postgres-password: secret/data/example/production/DB_PASSWORD
+        vault.hashicorp.com/agent-inject-template-postgres-password: '{{- with secret "secret/data/example/production/DB_PASSWORD" }}{{ .Data.data.value }}{{ end }}'

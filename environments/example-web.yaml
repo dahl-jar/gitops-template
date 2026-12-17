@@ -1,14 +1,12 @@
 service: example-web
-# change this: GitHub repo of the app, as org/name
-repo: your-org/example-web
-# change this: test runner of the app repo, gradle or pnpm
+repo: your-org/example-web # change this: source repository
+repoId: 3456789 # change this: GitHub repository ID
 testSuite: pnpm
 environments:
+  dev:
+    target: cluster
   production:
-    # change this: branch of the app repo that a release is built from
-    releaseFrom: main
+    releaseFrom: main # change this: release branch
     target: cloudflare-pages
-    versionFile: versions/example-web/version.yaml
     buildEnv:
-      # change this: public URL of the API, built into the production site
-      VITE_API_BASE_URL: https://api.example.com
+      VITE_API_BASE_URL: https://api.example.com # change this: API URL

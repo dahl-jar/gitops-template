@@ -1,55 +1,23 @@
-output "deploy_hook_queue_url" {
-  value = aws_sqs_queue.requests.url
+output "webhook_receiver_url" {
+  value = one(aws_lambda_function_url.webhook_receiver[*].function_url)
 }
 
-output "deploy_hook_app_role_arn" {
-  value = aws_iam_role.github_app.arn
+output "webhook_repositories" {
+  value = sort(keys(local.webhook_repositories))
+
+  precondition {
+    condition     = length(local.webhook_repository_id_conflicts) == 0
+    error_message = "These webhook repositories have 2 different GitHub IDs across gitops_repo_id and environments: ${join(", ", local.webhook_repository_id_conflicts)}"
+  }
 }
 
-output "deploy_hook_gitops_role_arn" {
-  value = aws_iam_role.github_gitops.arn
-}
-
-output "deploy_hook_app_role_id" {
-  value = aws_iam_role.github_app.unique_id
-}
-
-output "deploy_hook_gitops_role_id" {
-  value = aws_iam_role.github_gitops.unique_id
-}
-
-output "listener_role_arn" {
-  value = aws_iam_role.listener.arn
-}
-
-output "listener_profile_arn" {
-  value = aws_rolesanywhere_profile.listener.arn
-}
-
-output "listener_trust_anchor_arn" {
-  value = local.trust_anchor_arn
-}
-
-output "approvals_table_arn" {
-  value = aws_dynamodb_table.approvals.arn
-}
-
-output "decisions_table_arn" {
-  value = aws_dynamodb_table.decisions.arn
-}
-
-output "approval_request_role_arn" {
-  value = aws_iam_role.approval_request.arn
-}
-
-output "approval_pin_role_arn" {
-  value = aws_iam_role.approval_pin.arn
-}
-
-output "approval_forwarder_role_id" {
-  value = aws_iam_role.approval_forwarder.unique_id
-}
-
-output "approval_failures_queue_url" {
-  value = aws_sqs_queue.approval_failures.url
+output "jenkins_role_arns" {
+  value = {
+    AWS_ROLE_DEPLOY_REQUEST      = aws_iam_role.approval_request.arn
+    AWS_ROLE_DEPLOY_PIN          = aws_iam_role.approval_pin.arn
+    AWS_ROLE_DEV_DEPLOY_PIN      = aws_iam_role.dev_approval_pin.arn
+    AWS_ROLE_DEV_DEPLOY_REQUEST  = aws_iam_role.dev_approval_request.arn
+    AWS_ROLE_DEV_DEPLOY_DECISION = aws_iam_role.dev_deploy_decision.arn
+    AWS_ROLE_APPROVAL_READ       = aws_iam_role.approval_read.arn
+  }
 }

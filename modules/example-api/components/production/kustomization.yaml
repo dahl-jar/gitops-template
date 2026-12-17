@@ -2,7 +2,22 @@ apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 
 resources:
-- app/sealedsecret.yaml
 - app/ingress.yaml
-- postgres/sealedsecret.yaml
+- app/pdb.yaml
 - networkpolicy.yaml
+
+patches:
+- target:
+    kind: Namespace
+    name: example
+  patch: |-
+    - op: add
+      path: /metadata/labels/vault-client
+      value: "true"
+- target:
+    kind: Deployment
+    name: example-api
+  patch: |-
+    - op: replace
+      path: /spec/replicas
+      value: 2

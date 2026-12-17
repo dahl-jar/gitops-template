@@ -7,13 +7,15 @@ resources:
 - version-example-web.yaml
 - version-example-api.yaml
 - ../../modules/example-api/base
-- networkpolicy.yaml
-- sealedsecrets
 - frontend/serviceaccount.yaml
 - frontend/deployment.yaml
 - frontend/service.yaml
 - frontend/ingress.yaml
 - frontend/networkpolicy.yaml
+
+components:
+- ../../modules/example-api/components/vault/postgres
+- ../../modules/example-api/components/vault/app
 
 configMapGenerator:
 - name: example-config
@@ -24,6 +26,8 @@ configMapGenerator:
       app.kubernetes.io/part-of: example
 
 patches:
+- path: vault/postgres.yaml
+- path: vault/app.yaml
 - target:
     kind: Namespace
   patch: |-
@@ -45,6 +49,11 @@ patches:
     - op: replace
       path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
       value: 2Gi
+
+images:
+- name: ghcr.io/your-org/example-api # change this: base image
+  # change this: image path with the AWS account id and region
+  newName: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/example-api
 
 replacements:
 - source:

@@ -1,20 +1,112 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: openbao-clients
+  name: default-deny
   namespace: vault
+  labels:
+    app.kubernetes.io/name: default-deny
+    app.kubernetes.io/component: network
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: vault
+  labels:
+    app.kubernetes.io/name: allow-dns
+    app.kubernetes.io/component: network
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-clients-to-server
+  namespace: vault
+  labels:
+    app.kubernetes.io/name: ingress-clients-to-server
+    app.kubernetes.io/component: network
 spec:
   podSelector:
     matchLabels:
       app.kubernetes.io/name: openbao
+      component: server
   policyTypes: [Ingress]
   ingress:
     - from:
         - namespaceSelector:
-            matchExpressions:
-              - key: kubernetes.io/metadata.name
-                operator: In
-                values: [example, example-dev]
+            matchLabels:
+              vault-client: "true"
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ci-builds
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/component: terraform
       ports:
-        - port: 8200
-          protocol: TCP
+        - { protocol: TCP, port: 8200 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-webhook-to-injector
+  namespace: vault
+  labels:
+    app.kubernetes.io/name: ingress-webhook-to-injector
+    app.kubernetes.io/component: network
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: openbao-agent-injector
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - ipBlock:
+            # change this: the Kubernetes node address
+            cidr: 192.0.2.10/32
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-kube-api
+  namespace: vault
+  labels:
+    app.kubernetes.io/name: egress-kube-api
+    app.kubernetes.io/component: network
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [openbao, openbao-agent-injector]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            # change this: the Kubernetes API service address
+            cidr: 10.43.0.1/32
+      ports:
+        - { protocol: TCP, port: 443 }
+    - to:
+        - ipBlock:
+            # change this: the Kubernetes node address
+            cidr: 192.0.2.10/32
+      ports:
+        - { protocol: TCP, port: 6443 }

@@ -11,23 +11,25 @@ locals {
   ]
 
   app_repository_arns = [for name in local.app_repositories : local.repository_arns[name]]
-
-  ci_subject = "repo:${var.github_owner}@${var.github_owner_id}/${var.ci_repo_name}@${var.ci_repo_id}:ref:refs/tags/*"
 }
 
 resource "aws_iam_role" "jenkins_push" {
-  name = "${var.name_prefix}-jenkins-push"
+  for_each = local.image_repositories
+
+  name = "${var.name_prefix}-jenkins-${each.key}-push"
   path = local.role_path
 
   assume_role_policy = jsonencode({
     Version   = "2012-10-17"
-    Statement = [local.jenkins_trust.push]
+    Statement = [local.jenkins_trust["app_push_${each.key}"]]
   })
 }
 
-resource "aws_iam_role_policy" "jenkins_push" {
-  name = "push"
-  role = aws_iam_role.jenkins_push.name
+resource "aws_iam_policy" "jenkins_push" {
+  for_each = local.image_repositories
+
+  name = aws_iam_role.jenkins_push[each.key].name
+  path = local.role_path
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -42,49 +44,15 @@ resource "aws_iam_role_policy" "jenkins_push" {
         Sid      = "PushAppImages"
         Effect   = "Allow"
         Action   = local.push_actions
-        Resource = local.app_repository_arns
+        Resource = [local.repository_arns[each.value]]
       },
     ]
   })
 }
 
-resource "aws_iam_role" "ci_push" {
-  name = "${var.name_prefix}-ci-push"
-  path = local.role_path
+resource "aws_iam_role_policy_attachment" "jenkins_push" {
+  for_each = local.image_repositories
 
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      merge(local.github_trust, {
-        Sid = "GithubPush"
-        Condition = {
-          StringEquals = local.github_audience_condition
-          StringLike   = { "${local.github_oidc_host}:sub" = [local.ci_subject] }
-        }
-      }),
-    ]
-  })
-}
-
-resource "aws_iam_role_policy" "ci_push" {
-  name = "push"
-  role = aws_iam_role.ci_push.name
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid      = "EcrLogin"
-        Effect   = "Allow"
-        Action   = "ecr:GetAuthorizationToken"
-        Resource = "*"
-      },
-      {
-        Sid      = "PushCiImages"
-        Effect   = "Allow"
-        Action   = local.push_actions
-        Resource = [for name in var.ci_push_repositories : local.repository_arns[name]]
-      },
-    ]
-  })
+  role       = aws_iam_role.jenkins_push[each.key].name
+  policy_arn = aws_iam_policy.jenkins_push[each.key].arn
 }

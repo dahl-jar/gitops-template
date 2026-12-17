@@ -1,10 +1,12 @@
 locals {
-  signing_name        = "${var.name_prefix}-image-signing"
+  signing_names       = { for kind in ["app", "ci"] : kind => "${var.name_prefix}-${kind}-image-signing" }
   signing_key_actions = ["kms:DescribeKey", "kms:GetPublicKey", "kms:Sign"]
 }
 
 resource "aws_kms_key" "image_signing" {
-  description              = "cosign image signing key"
+  for_each = local.signing_names
+
+  description              = "cosign ${each.key} image signing key"
   customer_master_key_spec = "ECC_NIST_P256"
   key_usage                = "SIGN_VERIFY"
   deletion_window_in_days  = 30
@@ -23,22 +25,28 @@ resource "aws_kms_key" "image_signing" {
 }
 
 resource "aws_kms_alias" "image_signing" {
-  name          = "alias/${local.signing_name}"
-  target_key_id = aws_kms_key.image_signing.key_id
+  for_each = local.signing_names
+
+  name          = "alias/${each.value}"
+  target_key_id = aws_kms_key.image_signing[each.key].key_id
 }
 
 resource "aws_iam_role" "image_signing" {
-  name = local.signing_name
+  for_each = local.signing_names
+
+  name = each.value
   path = local.role_path
   assume_role_policy = jsonencode({
     Version   = "2012-10-17"
-    Statement = [local.jenkins_trust.image_signing]
+    Statement = [local.jenkins_trust["${each.key}_image_signing"]]
   })
 }
 
-resource "aws_iam_role_policy" "image_signing" {
-  name = local.signing_name
-  role = aws_iam_role.image_signing.id
+resource "aws_iam_policy" "image_signing" {
+  for_each = local.signing_names
+
+  name = aws_iam_role.image_signing[each.key].name
+  path = local.role_path
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -46,8 +54,15 @@ resource "aws_iam_role_policy" "image_signing" {
         Sid      = "SignImages"
         Effect   = "Allow"
         Action   = local.signing_key_actions
-        Resource = [aws_kms_key.image_signing.arn]
+        Resource = [aws_kms_key.image_signing[each.key].arn]
       }
     ]
   })
+}
+
+resource "aws_iam_role_policy_attachment" "image_signing" {
+  for_each = local.signing_names
+
+  role       = aws_iam_role.image_signing[each.key].name
+  policy_arn = aws_iam_policy.image_signing[each.key].arn
 }

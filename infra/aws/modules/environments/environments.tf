@@ -1,23 +1,24 @@
 locals {
-  production = {
+  dev_environments = yamldecode(file("${var.environments_path}/aws/dev-environments.yaml"))
+  files = [
     for name in fileset(var.environments_path, "*.yaml") :
-    name => yamldecode(file("${var.environments_path}/${name}"))
-  }
+    yamldecode(file("${var.environments_path}/${name}"))
+  ]
   apps = [
-    for name, app in local.production : merge(app, {
+    for app in local.files : merge(app, {
       environments = {
         production = app.environments.production
-        dev        = yamldecode(file("${var.environments_path}/dev/${name}"))
+        dev        = try(local.dev_environments[app.service], {})
       }
     })
   ]
+}
 
-  # change this: the GitHub OIDC subject of each app repo
-  github_subjects = {
-    for app in local.apps : app.repo => (
-      lookup(app, "repoId", null) == null
-      ? "repo:${app.repo}"
-      : "repo:${split("/", app.repo)[0]}@${var.github_owner_id}/${split("/", app.repo)[1]}@${app.repoId}"
-    )
-  }
+output "apps" {
+  value = local.apps
+}
+
+variable "environments_path" {
+  type        = string
+  description = "Folder with one <service>.yaml per app and aws/dev-environments.yaml."
 }

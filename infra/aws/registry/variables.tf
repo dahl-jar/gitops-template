@@ -6,74 +6,45 @@ variable "region" {
 
 variable "name_prefix" {
   type = string
-  # change this: the prefix of every resource name, role path and parameter path
+  # change this: the prefix of resource names and paths
   default = "gitops"
 }
 
+variable "project_tag" {
+  type = string
+  # change this: the project tag for this stack
+  default = "gitops-registry"
+}
+
 variable "stage" {
-  type    = string
+  type = string
+  # change this: the stage in AWS resource names
   default = "prod"
 }
 
 variable "state_bucket" {
   type = string
   # change this: the S3 bucket that stores the Terraform state
-  default = "your-tfstate-bucket"
+  default     = "your-tfstate-bucket"
+  description = "S3 bucket containing account state."
 }
 
 variable "environments_path" {
-  type    = string
+  type = string
+  # change this: the folder with app entries
   default = "../../../environments"
 }
 
+variable "images_path" {
+  type = string
+  # change this: the folder with CI image entries
+  default = "../../../environments/images"
+}
+
 variable "mutable_tag_filter" {
-  type    = string
+  type = string
+  # change this: the pattern for mutable image tags
   default = "sha256-*"
-}
-
-variable "ci_push_repositories" {
-  type    = list(string)
-  default = ["ci-tools", "hook-listener"]
-}
-
-variable "github_owner" {
-  type = string
-  # change this: the GitHub org
-  default = "your-org"
-}
-
-variable "github_owner_id" {
-  type = string
-  # change this: the numeric id of the GitHub org, which the role trust checks to refuse a repo under a reused org or repo name
-  default = "1234567"
-
-  validation {
-    condition     = can(regex("^[0-9]+$", var.github_owner_id))
-    error_message = "github_owner_id must be a numeric GitHub ID"
-  }
-}
-
-variable "ci_repo_name" {
-  type = string
-  # change this: the repo that builds the CI images
-  default = "ci-library"
-}
-
-variable "ci_repo_id" {
-  type = string
-  # change this: the numeric id of that repo
-  default = "7654321"
-
-  validation {
-    condition     = can(regex("^[0-9]+$", var.ci_repo_id))
-    error_message = "ci_repo_id must be a numeric GitHub ID"
-  }
-}
-
-variable "gitops_repo" {
-  type = string
-  # change this: the GitOps repo, as owner/name
-  default = "your-org/gitops"
 }
 
 variable "node_pull_certificate_names" {
@@ -83,27 +54,50 @@ variable "node_pull_certificate_names" {
 }
 
 variable "credential_duration_seconds" {
-  type    = number
+  type = number
+  # change this: the node credential lifetime in seconds
   default = 3600
 }
 
 variable "jenkins_scan_job_name" {
-  type        = string
+  type = string
+  # change this: the Jenkins job that scans production images
   default     = "scan-production-images"
   description = "Jenkins job that pulls the production images to scan them."
 }
 
+variable "job_requests_job_name" {
+  type = string
+  # change this: the Jenkins job that reads image digests
+  default     = "gitops-job-requests"
+  description = "Jenkins job that reads the registry digest of each requested version."
+}
+
 variable "release_images_kept" {
-  type    = number
+  type = number
+  # change this: the number of release images to keep
   default = 1000
 }
 
 variable "main_images_kept" {
-  type    = number
+  type = number
+  # change this: the number of main images to keep
   default = 30
 }
 
+variable "tag_kind_images_kept" {
+  type = number
+  # change this: the number of images to keep per tag prefix
+  default = 5
+
+  validation {
+    condition     = var.tag_kind_images_kept >= 1 && floor(var.tag_kind_images_kept) == var.tag_kind_images_kept
+    error_message = "tag_kind_images_kept must be a whole number of at least 1"
+  }
+}
+
 variable "untagged_expiry_days" {
-  type    = number
+  type = number
+  # change this: the lifetime of untagged images in days
   default = 1
 }

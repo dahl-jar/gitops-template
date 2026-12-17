@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": {
+    "pattern": "^[a-z0-9-]+$"
+  },
+  "additionalProperties": {
+    "type": "object",
+    "required": [
+      "target",
+      "image"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "target": {
+        "const": "cluster"
+      },
+      "image": {
+        "type": "string",
+        "minLength": 1
+      },
+      "config": {
+        "type": "string",
+        "pattern": "^[a-z]+$"
+      }
+    }
+  }
+}

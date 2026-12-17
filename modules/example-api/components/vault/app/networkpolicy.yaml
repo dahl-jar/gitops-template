@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-app-to-openbao
+  namespace: example
+  labels:
+    app.kubernetes.io/part-of: example
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: example-api
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vault
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: openbao
+              component: server
+      ports:
+        - { protocol: TCP, port: 8200 }
