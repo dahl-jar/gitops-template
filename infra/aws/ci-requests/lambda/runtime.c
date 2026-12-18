@@ -22,7 +22,7 @@ enum {
   OK = 200,
   ACCEPTED = 202,
   BAD_REQUEST = 400,
-  AWS_SECONDS = 10
+  AWS_SECONDS = 5
 };
 
 struct response {
