@@ -22,7 +22,7 @@ enum {
   OK = 200,
   ACCEPTED = 202,
   BAD_REQUEST = 400,
-  AWS_SECONDS = 10
+  AWS_SECONDS = 5
 };
 
 struct response {
@@ -180,6 +180,8 @@ struct aws_request {
   struct curl_slist *headers;
 };
 
+static CURL *aws_curl;
+
 static bool known_service(const char *service) {
   return service && (!strcmp(service, "ssm") || !strcmp(service, "dynamodb") ||
                      !strcmp(service, "sqs"));
@@ -258,7 +260,7 @@ static json_t *parse_aws_reply(const char *service, const char *target, long sta
 
 static void release_aws_call(CURL *c, struct aws_request *a, struct response *r,
                              char *body) {
-  if (c) curl_easy_cleanup(c);
+  if (c) curl_easy_reset(c);
   for (struct curl_slist *node = a->headers; node; node = node->next) {
     wipe(node->data, strlen(node->data));
   }
@@ -284,9 +286,10 @@ json_t *aws_call(const char *service, const char *target, json_t *payload) {
   long status = 0;
 
   if (known_service(service) && payload && valid_aws_args(&a, target)) {
-    c = curl_easy_init();
-    if (!c) r.error = CURLE_FAILED_INIT;
+    if (!aws_curl) aws_curl = curl_easy_init();
+    c = aws_curl;
     if (c) body = json_dumps(payload, JSON_COMPACT);
+    else r.error = CURLE_FAILED_INIT;
     if (body && format_aws_request(&a, service, target) &&
         configure_aws_request(c, &a, &r, r.sensitive))
       status = request(c, a.url, a.headers, body, &r, true);
@@ -384,6 +387,10 @@ int main(int argc, char **argv) {
   }
   if (fputs("Lambda runtime transport failure\n", stderr) == EOF) {
     clearerr(stderr);
+  }
+  if (aws_curl) {
+    curl_easy_cleanup(aws_curl);
+    aws_curl = NULL;
   }
   curl_global_cleanup();
   return EXIT_FAILURE;
